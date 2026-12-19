@@ -17,6 +17,7 @@ Futtatás (más fájl nem kell):
     python North_and_South.py
 """
 import array
+import io
 import json
 import math
 import random
@@ -119,6 +120,14 @@ def vnoise(x, y, seed=0):
 
 
 # ---------------------------------------------------------------- szöveg / UI
+def opaque_surface(size):
+    """Átlátszatlan, alfa-csatorna nélküli (XRGB) felület, a kijelző formátumától függetlenül.
+
+    A sima pygame.Surface(size) az ablak pixelformátumát örökli. macOS-en ez ARGB, ezért az áttetsző
+    képek rárajzolása után a felület alfája 0 lenne, és a kész kép láthatatlanná válna."""
+    return pygame.Surface(size, 0, 32, (0xFF0000, 0xFF00, 0xFF, 0))
+
+
 _fonts = {}
 
 
@@ -527,7 +536,7 @@ def make_cannon(f, recoil):
 
 
 def make_flag(fi, w=16, h=11):
-    s = pygame.Surface((w, h))
+    s = opaque_surface((w, h))
     if fi == 0:
         s.fill((34, 52, 152))
         pygame.draw.line(s, (240, 240, 240), (0, 0), (w - 1, h - 1), max(1, h // 6))
@@ -750,7 +759,7 @@ class World:
         return -1
 
     def render(self, owners, winter=False):
-        surf = pygame.Surface((W, MAP_H))
+        surf = opaque_surface((W, MAP_H))
         pa = pygame.PixelArray(surf)
         cols = []
         for fi in (0, 1):
@@ -1520,7 +1529,7 @@ class BattleScene:
 
     # --- előkészítés
     def make_ground(self):
-        g = pygame.Surface((W, H))
+        g = opaque_surface((W, H))
         rnd = random.Random()
         seed = rnd.randrange(1000)
         base = {"plain": ((92, 146, 62), (104, 158, 70)), "forest": ((72, 124, 54), (82, 136, 60)),
@@ -3086,7 +3095,7 @@ class ModernMap(MapScene):
         self.cam = Camera(W, MAP_H, 4.5)
         self.stats = dict(won=0, lost=0, captured=0)
         super().__init__(game, player, diff)
-        self.low = pygame.Surface((W, MAP_H))
+        self.low = opaque_surface((W, MAP_H))
         self.mouse_s = (0, 0)
         self.hover_prov = -1
         self.hover_t = 0.0
@@ -3102,6 +3111,7 @@ class ModernMap(MapScene):
         self.btn_recruit = UIButton("Toborzás", self.open_recruit, pygame.K_t, "secondary", self.can_act, keylabel="T")
         self.btn_end = UIButton("Kör vége", self.end_turn, pygame.K_RETURN, "primary", self.can_act, keylabel="Enter")
         self.btn_menu = UIButton("Menü", self.open_pause, pygame.K_ESCAPE, "ghost", keylabel="Esc")
+        self.btn_help = UIButton("Súgó", game.open_help, pygame.K_F1, "ghost", keylabel="F1")
         self.btn_next = UIButton("Következő sereg", self.next_army, pygame.K_TAB, "secondary", self.can_act, keylabel="Tab")
 
     # --- felülírt logika
@@ -3250,7 +3260,7 @@ class ModernMap(MapScene):
             self.cam.zoom_at(pygame.mouse.get_pos(), e.y)
         elif e.type == pygame.MOUSEBUTTONDOWN:
             if e.button == 1:
-                for b in (self.btn_recruit, self.btn_end, self.btn_menu, self.btn_next):
+                for b in (self.btn_recruit, self.btn_end, self.btn_menu, self.btn_help, self.btn_next):
                     if b.hit(e.pos):
                         g.audio.play("click", 0.6)
                         b.cb()
@@ -3606,7 +3616,7 @@ class ModernMap(MapScene):
         x += int(150 * s)
         mine = sum(1 for p in self.owners if p == self.player)
         bw = int(200 * s)
-        right_btns = [self.btn_menu, self.btn_end, self.btn_recruit]
+        right_btns = [self.btn_help, self.btn_menu, self.btn_end, self.btn_recruit]
         bx = sw - int(14 * s)
         for b in right_btns:
             w = b.width(g, 14)
@@ -3660,7 +3670,7 @@ class ModernMap(MapScene):
 class ModernBattle(BattleScene):
     def __init__(self, *args, **kw):
         super().__init__(*args, **kw)
-        self.low = pygame.Surface((W, H))
+        self.low = opaque_surface((W, H))
         self.cam = Camera(W, H, 4.0)
         self.speed = 1
         self.paused = False
@@ -3681,13 +3691,14 @@ class ModernBattle(BattleScene):
         self.cursor = None
         self.chips = []
         self.minimap = pygame.Rect(0, 0, 0, 0)
-        self.cmds = [UIButton("Roham", self.cmd_charge, pygame.K_SPACE, "primary", self.has_sel, "A kijelöltek megrohamozzák a legközelebbi ellenséget", "Szóköz"),
-                     UIButton("Támadó mozgás", self.cmd_amove, pygame.K_a, "secondary", self.has_sel, "Menet a célpontig, útközben harcolnak", "A"),
-                     UIButton("Állj", self.cmd_hold, pygame.K_h, "secondary", self.has_sel, "Megállnak, és helyben tüzelnek", "H"),
+        self.cmds = [UIButton("Roham", self.cmd_charge, pygame.K_SPACE, "primary", self.can_command, "A kijelöltek megrohamozzák a legközelebbi ellenséget", "Szóköz"),
+                     UIButton("Támadó mozgás", self.cmd_amove, pygame.K_a, "secondary", self.can_command, "Menet a célpontig, útközben harcolnak", "A"),
+                     UIButton("Állj", self.cmd_hold, pygame.K_h, "secondary", self.can_command, "Megállnak, és helyben tüzelnek", "H"),
                      UIButton("Szünet", self.cmd_pause, pygame.K_p, "ghost", self.live, "A csata megállítása (parancsok kiadhatók)", "P"),
                      UIButton("Sebesség 1×", self.cmd_speed, pygame.K_f, "ghost", self.live, "Játéksebesség váltása", "F"),
                      UIButton("Visszavonulás", self.cmd_retreat, pygame.K_r, "danger", self.live, "Elhagyod a csatateret (veszteséggel)", "R")]
         self.cont = UIButton("Folytatás", None, pygame.K_RETURN, "primary", keylabel="Enter")
+        self.btn_help = UIButton("Súgó", self.game.open_help, pygame.K_F1, "ghost", keylabel="F1")
         self.steering = False
         for u in self.mine():
             u.sel = True
@@ -3702,20 +3713,27 @@ class ModernBattle(BattleScene):
     def live(self):
         return not self.over
 
-    def has_sel(self):
-        return bool(self.selected()) and not self.over
+    def can_command(self):
+        return bool(self.mine()) and not self.over
+
+    def command_units(self):
+        """A parancs címzettjei: a kijelöltek, vagy kijelölés híján az egész sereg (mint a jobb klikknél)."""
+        if not self.selected():
+            for u in self.mine():
+                u.sel = True
+        return self.selected()
 
     def cmd_charge(self):
-        for u in self.selected():
+        for u in self.command_units():
             u.state = "advance"
         self.game.audio.play("bugle", 0.6)
 
     def cmd_amove(self):
-        if self.selected():
+        if self.command_units():
             self.amove_mode = True
 
     def cmd_hold(self):
-        for u in self.selected():
+        for u in self.command_units():
             u.state, u.target = "idle", None
 
     def cmd_pause(self):
@@ -3865,7 +3883,7 @@ class ModernBattle(BattleScene):
                 self.cam.zoom_at(mp, e.y)
         elif e.type == pygame.MOUSEBUTTONDOWN:
             if e.button == 1:
-                for b in self.cmds:
+                for b in self.cmds + [self.btn_help]:
                     if b.hit(e.pos):
                         g.audio.play("click", 0.5)
                         b.cb()
@@ -4104,7 +4122,10 @@ class ModernBattle(BattleScene):
                     g.text(screen, str(c[k]), (x + ic.get_width() + int(4 * s), cy), 14, TXT, True, "midleft")
                     x += int(60 * s)
             else:
-                x = sw - int(14 * s) - fl.get_width()
+                bw = self.btn_help.width(g, 13)
+                self.btn_help.rect = pygame.Rect(sw - int(14 * s) - bw, cy - int(16 * s), bw, int(32 * s))
+                self.btn_help.draw(g, screen, self.mouse_s, size=13)
+                x = self.btn_help.rect.x - int(16 * s) - fl.get_width()
                 screen.blit(fl, (x, cy - fl.get_height() // 2))
                 x -= int(10 * s)
                 g.text(screen, FACTIONS[fi]["short"], (x, cy), 16, FUI[fi], True, "midright")
@@ -4138,7 +4159,7 @@ class ModernBattle(BattleScene):
         left = pygame.Rect(pad, r.y + pad, int(330 * s), cb - 2 * pad)
         sel = self.selected()
         mine = self.mine()
-        g.text(screen, f"Kijelölve: {len(sel)} / {len(mine)}" if sel else "Nincs kijelölés — húzz keretet",
+        g.text(screen, f"Kijelölve: {len(sel)} / {len(mine)}" if sel else "Nincs kijelölés: a parancs mindenkinek szól",
                (left.x, left.y), 13, TXT if sel else MUTED, True)
         self.chips = []
         cw = (left.w - int(16 * s)) // 3
@@ -4233,7 +4254,7 @@ class ModernBattle(BattleScene):
 class ModernChase(ChaseScene):
     def __init__(self, *args, **kw):
         super().__init__(*args, **kw)
-        self.low = pygame.Surface((W, H))
+        self.low = opaque_surface((W, H))
         self.cont = UIButton("Folytatás", None, pygame.K_RETURN, "primary", keylabel="Enter")
 
     def handle(self, e):
@@ -4340,7 +4361,7 @@ class ModernChase(ChaseScene):
 class ModernEnd(EndScene):
     def __init__(self, game, won, mapscene):
         super().__init__(game, won, mapscene)
-        self.low = pygame.Surface((W, H))
+        self.low = opaque_surface((W, H))
         try:
             SAVE_PATH.unlink()
         except OSError:
@@ -4396,7 +4417,7 @@ class ModernTitle:
     def __init__(self, game):
         self.game = game
         self.t = 0.0
-        self.low = pygame.Surface((W, H))
+        self.low = opaque_surface((W, H))
         self.hills = [vnoise(i * 0.04, 2.2, 3) for i in range(1200)]
         self.marchers = [[-20 - i * 16, 0] for i in range(7)] + [[W + 20 + i * 16, 1] for i in range(7)]
         self.mode = "main"
@@ -4410,6 +4431,7 @@ class ModernTitle:
             self.main_btns.append(UIButton("Folytatás", self.continue_game, None, "primary"))
         self.main_btns += [UIButton("Új hadjárat", lambda: self.set_mode("setup"), None, "secondary" if self.has_save else "primary"),
                            UIButton("Beállítások", lambda: setattr(self, "modal", SettingsDialog(game)), None, "secondary"),
+                           UIButton("Súgó", game.open_help, None, "secondary"),
                            UIButton("Kilépés", lambda: pygame.event.post(pygame.event.Event(pygame.QUIT)), None, "ghost")]
         self.start_btn = UIButton("Hadjárat indítása", self.start, pygame.K_RETURN, "primary", keylabel="Enter")
         self.back_btn = UIButton("Vissza", lambda: self.set_mode("main"), pygame.K_ESCAPE, "ghost", keylabel="Esc")
@@ -4616,6 +4638,42 @@ HELP = [
 ]
 
 
+def icon_images(data):
+    """Az .ico vagy .icns fájlban tárolt PNG képek nyers adatai."""
+    out, pos = [], 8
+    if data[:4] == b"icns":
+        while pos + 8 <= len(data):
+            n = int.from_bytes(data[pos + 4:pos + 8], "big")
+            if n < 8:
+                break
+            out.append(data[pos + 8:pos + n])
+            pos += n
+    elif data[:4] == b"\0\0\1\0":
+        for i in range(int.from_bytes(data[4:6], "little")):
+            e = data[6 + i * 16:22 + i * 16]
+            n, off = int.from_bytes(e[8:12], "little"), int.from_bytes(e[12:16], "little")
+            out.append(data[off:off + n])
+    return [d for d in out if d[:8] == b"\x89PNG\r\n\x1a\n"]
+
+
+def app_icon():
+    """A játék ikonja a mellékelt .ico fájlból, macOS-es .app esetén a csomag .icns fájljából.
+    Ha egyik sincs meg, a kódból rajzolt zászló."""
+    files = [HERE / "North_and_South.ico"]
+    if sys.platform == "darwin" and getattr(sys, "frozen", False):
+        files += sorted((Path(sys.executable).resolve().parent.parent / "Resources").glob("*.icns"))
+    for path in files:
+        try:
+            imgs = [pygame.image.load(io.BytesIO(d), "icon.png") for d in icon_images(path.read_bytes())]
+        except (OSError, pygame.error):
+            continue
+        if imgs:
+            return max(imgs, key=lambda s: s.get_width())
+    icon = pygame.Surface((32, 32), pygame.SRCALPHA)
+    icon.blit(pygame.transform.scale(make_flag(0, 16, 11), (32, 22)), (0, 5))
+    return icon
+
+
 class ModernGame:
     def __init__(self):
         if sys.platform == "win32":
@@ -4643,10 +4701,8 @@ class ModernGame:
         self.win_size = (max(960, min(1600, int(dw * 0.8))), max(600, min(1000, int(dh * 0.8))))
         self.s = 1.0
         self._fonts, self._scaled, self._grad = {}, {}, {}
+        pygame.display.set_icon(app_icon())     # még az ablak előtt, hogy ne villanjon fel más ikon
         self.apply_display()
-        icon = pygame.Surface((32, 32), pygame.SRCALPHA)
-        icon.blit(pygame.transform.scale(make_flag(0, 16, 11), (32, 22)), (0, 5))
-        pygame.display.set_icon(icon)
         self.clock = pygame.time.Clock()
         self.dt = 0.0
         self.toasts = []
@@ -4666,6 +4722,9 @@ class ModernGame:
         else:
             self.screen = pygame.display.set_mode(self.win_size, pygame.RESIZABLE)
         self.update_scale()
+
+    def open_help(self):
+        self.help_open = True
 
     def set_fullscreen(self, v):
         self.settings["fullscreen"] = v
@@ -5369,7 +5428,7 @@ def mask_surf(m, col, bbox=None):
 
 def noise_tex(size, small, lo, hi, seed):
     rnd = random.Random(seed)
-    s = pygame.Surface(small)
+    s = opaque_surface(small)
     for y in range(small[1]):
         for x in range(small[0]):
             v = int(lo + (hi - lo) * (vnoise(x * 0.35, y * 0.35, seed) * 0.65 + rnd.random() * 0.35))
@@ -5379,12 +5438,12 @@ def noise_tex(size, small, lo, hi, seed):
 
 def grain_tex(size, lo, seed, tile=64):
     rnd = random.Random(seed)
-    t = pygame.Surface((tile, tile))
+    t = opaque_surface((tile, tile))
     for y in range(tile):
         for x in range(tile):
             v = rnd.randint(lo, 255)
             t.set_at((x, y), (v, v, v))
-    s = pygame.Surface(size)
+    s = opaque_surface(size)
     for y in range(0, size[1], tile):
         for x in range(0, size[0], tile):
             s.blit(t, (x, y))
@@ -5403,7 +5462,7 @@ class HDMapArt:
         sx = [p[1] for p in PROVS]
         sy = [p[2] for p in PROVS]
         ids = world.ids
-        idsurf = pygame.Surface((w, h))
+        idsurf = opaque_surface((w, h))
         mapped = {-1: idsurf.map_rgb((0, 0, 0))}
         for i in range(len(PROVS)):
             mapped[i] = idsurf.map_rgb((i + 1, 0, 0))
@@ -5434,7 +5493,7 @@ class HDMapArt:
         # textúrák
         shade_tex = noise_tex((w, h), (W // 2, MAP_H // 2), 205, 255, 11)
         shade_tex.blit(grain_tex((w, h), 228, 3), (0, 0), special_flags=pygame.BLEND_RGB_MULT)
-        sea_s = pygame.Surface((w, h))
+        sea_s = opaque_surface((w, h))
         sea_s.fill((40, 84, 168))
         sea_s.blit(noise_tex((w, h), (W // 4, MAP_H // 4), 170, 255, 21), (0, 0), special_flags=pygame.BLEND_RGB_MULT)
         sea_s.blit(mask_surf(dilate(land, 11).overlap_mask(sea, (0, 0)), (90, 150, 214, 60)), (0, 0))
@@ -5654,7 +5713,7 @@ class HDMap(ModernMap):
     def __init__(self, game, player, diff, intro=True):
         super().__init__(game, player, diff, intro)
         self.cam = HDCamera(W, MAP_H, 4.5)
-        self.low = pygame.Surface((W * K, MAP_H * K))
+        self.low = opaque_surface((W * K, MAP_H * K))
         self.art = game.hdmap
         self.base = None
         self.base_key = None
@@ -5759,7 +5818,7 @@ def build_battle_ground(terrain, winter):
     base = {"plain": (118, 172, 76), "forest": (92, 148, 66), "hills": (150, 164, 92), "swamp": (104, 146, 96)}[terrain]
     if winter:
         base = (232, 238, 246)
-    g = pygame.Surface((w, h))
+    g = opaque_surface((w, h))
     g.fill(base)
     g.blit(noise_tex((w, h), (40, 25), 200, 255, rnd.randrange(999)), (0, 0), special_flags=pygame.BLEND_RGB_MULT)
     g.blit(noise_tex((w, h), (120, 75), 228, 255, rnd.randrange(999)), (0, 0), special_flags=pygame.BLEND_RGB_MULT)
@@ -5827,6 +5886,38 @@ def build_battle_ground(terrain, winter):
     return g
 
 
+TRACK_STEP = {"inf": 3.0, "cav": 4.6, "art": 1.0}      # ennyi világegységenként kerül új nyom a talajra
+TRACK_FLAT = 0.6                                       # a talaj rálátási torzítása (függőleges összenyomás)
+MAX_SMOKE = 600
+SMOKE_SIZE = 0.8                                       # a füstgomolyok mérete
+SMOKE_FLAT = 0.6                                       # magasság / szélesség (1 = kör)
+_puff_cache = {}
+
+
+def smoke_puff(radius, alpha, dark):
+    """Lágy szélű füstgomoly a gyorsítótárból (a sugár és az átlátszóság lépcsőzetes, hogy kevés kép kelljen)."""
+    r = max(2, int(radius / 2 + 0.5) * 2)
+    a = int(clamp(alpha, 0, 255)) // 12 * 12
+    if a <= 0:
+        return None
+    key = (r, a, dark)
+    img = _puff_cache.get(key)
+    if img is None:
+        base = _puff_cache.get(dark)
+        if base is None:
+            col = (128, 119, 107) if dark else (204, 204, 202)
+            base = pygame.Surface((96, 96), pygame.SRCALPHA)
+            base.fill(col + (0,))
+            for i in range(48, 0, -1):
+                k = min(1.0, (1 - i / 48) / 0.45)      # tömör közép, csak a külső 45% halványul
+                pygame.draw.circle(base, col + (int(255 * k * k * (3 - 2 * k)),), (48, 48), i)
+            _puff_cache[dark] = base
+        img = pygame.transform.smoothscale(base, (r * 2, max(2, round(r * 2 * SMOKE_FLAT))))
+        img.fill((255, 255, 255, a), special_flags=pygame.BLEND_RGBA_MULT)
+        _puff_cache[key] = img
+    return img
+
+
 class HDBattleRender(_CoreBattle):
     """Az eredeti csata és a modern UI közé illesztett réteg: HD talaj, figurák, effektek."""
 
@@ -5834,7 +5925,116 @@ class HDBattleRender(_CoreBattle):
         super().make_ground()
         self.ground_hd = build_battle_ground(self.terrain, self.winter)
         self.ground = pygame.transform.smoothscale(self.ground_hd, (W, H))
-        self.smoke_hd = pygame.Surface((W * K, H * K), pygame.SRCALPHA)
+        self.track_col = (112, 128, 162, 170) if self.winter else \
+            {"plain": (62, 48, 24, 125), "forest": (48, 36, 20, 130), "hills": (78, 60, 34, 130), "swamp": (42, 34, 22, 160)}[self.terrain]
+        self.track_img = {}
+
+    # --- nyomok a talajon
+    def track_stamp(self, kind, ang):
+        """Egy csizma- vagy patanyom a haladás irányába forgatva (16 irány, gyorsítótárból)."""
+        d = int(round(ang / (math.pi / 8))) % 16
+        img = self.track_img.get((kind, d))
+        if img is None:
+            big = pygame.Surface((64, 64), pygame.SRCALPHA)
+            big.fill(self.track_col[:3] + (0,))
+            c = self.track_col
+            if kind == "boot":          # talp + sarok
+                pygame.draw.ellipse(big, c, (29, 25, 21, 14))
+                pygame.draw.ellipse(big, c, (14, 26, 12, 12))
+            else:                       # patkó: hátul nyitott ív
+                pygame.draw.circle(big, c, (32, 32), 15)
+                pygame.draw.circle(big, c[:3] + (c[3] // 3,), (30, 32), 8)
+                pygame.draw.rect(big, c[:3] + (c[3] // 3,), (14, 28, 16, 8))
+            big = pygame.transform.rotate(big, -d * 22.5)
+            f = 1 / 5.5
+            img = pygame.transform.smoothscale(big, (max(1, int(big.get_width() * f)), max(1, int(big.get_height() * f * TRACK_FLAT))))
+            self.track_img[(kind, d)] = img
+        return img
+
+    def put_track(self, kind, x, y, ang, along, side):
+        """x, y: HD képpont; along / side: eltolás a haladás irányában, illetve arra merőlegesen."""
+        ca, sa = math.cos(ang), math.sin(ang)
+        img = self.track_stamp(kind, ang)
+        px = x + ca * along - sa * side
+        py = y + (sa * along + ca * side) * TRACK_FLAT
+        self.ground_hd.blit(img, (round(px - img.get_width() / 2), round(py - img.get_height() / 2)))
+
+    def put_ruts(self, x0, y0, x1, y1, ang):
+        """Az ágyú két keréknyoma az előző és a mostani hely között."""
+        ox, oy = -math.sin(ang) * 8, math.cos(ang) * 8 * TRACK_FLAT
+        r = pygame.Rect(int(min(x0, x1)) - 12, int(min(y0, y1)) - 10, int(abs(x1 - x0)) + 25, int(abs(y1 - y0)) + 21)
+        tmp = pygame.Surface(r.size, pygame.SRCALPHA)
+        for sg in (-1, 1):
+            pygame.draw.line(tmp, self.track_col, (x0 + ox * sg - r.x, y0 + oy * sg - r.y),
+                             (x1 + ox * sg - r.x, y1 + oy * sg - r.y), 2)
+        self.ground_hd.blit(tmp, r.topleft)
+
+    def leave_tracks(self):
+        for u in self.units:
+            if not u.alive:
+                continue
+            last = getattr(u, "track", None)
+            if last is None:
+                u.track, u.track_n = (u.x, u.y), 0
+                continue
+            if not u.moving:
+                continue
+            dx, dy = u.x - last[0], u.y - last[1]
+            if dx * dx + dy * dy < TRACK_STEP[u.kind] ** 2:
+                continue
+            ang = math.atan2(dy, dx)
+            x, y = u.x * K, u.y * K
+            u.track = (u.x, u.y)
+            u.track_n += 1
+            sg = 1 if u.track_n % 2 else -1
+            if u.kind == "inf":
+                self.put_track("boot", x, y, ang, 0, 3 * sg)
+            elif u.kind == "cav":
+                self.put_track("hoof", x, y, ang, 4, 3.5 * sg)
+                self.put_track("hoof", x, y, ang, -4, -3.5 * sg)
+            else:
+                self.put_ruts(last[0] * K, last[1] * K, x, y, ang)
+                if u.track_n % 3 == 0:      # a kezelők a kerekek között lépkednek
+                    self.put_track("boot", x, y, ang, 0, 2.5 if u.track_n % 2 else -2.5)
+
+    # --- lőporfüst: [x, y, sugár, élet, teljes élet, vx, vy, többletnövekedés, sötét]
+    def add_smoke(self, x, y, r, life, vx, vy, grow, dark=False):
+        self.smokes.append([x, y, r, life, life, vx, vy, grow, dark])
+
+    def smoke(self, x, y, n=3, big=False):
+        for _ in range(n):
+            self.add_smoke(x + random.uniform(-2, 2), y + random.uniform(-2, 2), random.uniform(2, 3.2) * (1.8 if big else 1),
+                           random.uniform(1.2, 2.4) * (1.5 if big else 1), random.uniform(-5, 5), random.uniform(-9, -3),
+                           1.5 if big else 0.3)
+
+    def fire(self, u, tgt, d):
+        ready = u.reload <= 0
+        super().fire(u, tgt, d)
+        if ready:
+            mx, my = u.x + 7 * u.face, u.y - 7
+            for i in range(5):              # a csőből előretörő, majd lelassuló felhő
+                self.add_smoke(mx + i * 1.2 * u.face, my + random.uniform(-1, 1), random.uniform(1.6, 2.6),
+                               random.uniform(1.8, 3.2), u.face * random.uniform(6, 30), random.uniform(-6, 1), 0.6)
+
+    def fire_art(self, u, tgt, d):
+        ready = u.reload <= 0
+        super().fire_art(u, tgt, d)
+        if ready:
+            mx, my = u.x + 10 * u.face, u.y - 5
+            for i in range(14):
+                self.add_smoke(mx + i * 0.9 * u.face, my + random.uniform(-2, 2), random.uniform(2.5, 4.5),
+                               random.uniform(2.4, 4.4), u.face * random.uniform(8, 62), random.uniform(-9, 4), 1.4)
+
+    def update(self, dt):
+        super().update(dt)
+        self.leave_tracks()
+        drag = math.exp(-2.6 * dt)
+        for s in self.smokes:
+            s[2] += s[7] * dt
+            s[5] = 3.0 + (s[5] - 3.0) * drag        # a lendület elfogy, marad az enyhe szél
+            s[6] = -3.5 + (s[6] + 3.5) * drag
+        if len(self.smokes) > MAX_SMOKE:
+            del self.smokes[:len(self.smokes) - MAX_SMOKE]
 
     def damage(self, u, n):
         was = u.alive
@@ -5845,6 +6045,9 @@ class HDBattleRender(_CoreBattle):
 
     def explode(self, x, y, side):
         super().explode(x, y, side)
+        for _ in range(8):                  # felvert föld és por
+            self.add_smoke(x + random.uniform(-3, 3), y - random.uniform(0, 4), random.uniform(2.5, 4.5), random.uniform(1.4, 2.8),
+                           random.uniform(-22, 22), random.uniform(-30, -6), 1.2, True)
         g = self.ground_hd
         pygame.draw.ellipse(g, (92, 72, 50), (x * K - 17, y * K - 7, 34, 14))
         pygame.draw.ellipse(g, (58, 44, 32), (x * K - 11, y * K - 4, 22, 8))
@@ -5903,13 +6106,10 @@ class HDBattleRender(_CoreBattle):
             pygame.draw.circle(surf, (120, 120, 130), (x - 1 + ox, yb - hgt - 1 + oy), 1)
         for tr in self.tracers:
             pygame.draw.line(surf, (255, 236, 160), (tr[0] * K + ox, tr[1] * K + oy), (tr[2] * K + ox, tr[3] * K + oy), 2)
-        layer = self.smoke_hd
-        layer.fill((0, 0, 0, 0))
         for s in self.smokes:
-            a = int(160 * (s[3] / s[4]))
-            pygame.draw.circle(layer, (236, 236, 230, a), (s[0] * K + ox, s[1] * K + oy), s[2] * K)
-            pygame.draw.circle(layer, (250, 250, 246, a // 2), (s[0] * K - s[2] + ox, s[1] * K - s[2] + oy), s[2] * K * 0.55)
-        surf.blit(layer, (0, 0))
+            img = smoke_puff(s[2] * K * SMOKE_SIZE, 175 * (s[3] / s[4]), s[8])
+            if img:
+                surf.blit(img, (s[0] * K - img.get_width() / 2 + ox, s[1] * K - img.get_height() / 2 + oy))
         for p in self.parts:
             if p[7] == "mark":
                 k = p[4] / p[5]
@@ -5923,7 +6123,7 @@ class HDBattleRender(_CoreBattle):
 class HDBattle(ModernBattle, HDBattleRender):
     def __init__(self, *args, **kw):
         super().__init__(*args, **kw)
-        self.low = pygame.Surface((W * K, H * K))
+        self.low = opaque_surface((W * K, H * K))
         self.cam = HDCamera(W, H, 4.0)
 
 
@@ -6488,7 +6688,7 @@ class HDEnd(ModernEnd):
     def __init__(self, game, won, mapscene):
         super().__init__(game, won, mapscene)
         ms = mapscene
-        self.snap = pygame.Surface((W * K, MAP_H * K))
+        self.snap = opaque_surface((W * K, MAP_H * K))
         try:
             ms.sel, ms.anim, ms.hover_prov = None, None, -1
             ms.draw_world(self.snap)
@@ -6503,7 +6703,7 @@ class HDEnd(ModernEnd):
         bw, bh = self.snap.get_size()
         f = max(sw / bw, sh / bh)
         img = pygame.transform.smoothscale(self.snap, (int(bw * f) + 1, int(bh * f) + 1))
-        self.bg = pygame.Surface((sw, sh))
+        self.bg = opaque_surface((sw, sh))
         self.bg.blit(img, ((sw - img.get_width()) // 2, (sh - img.get_height()) // 2))
         dim = pygame.Surface((sw, sh), pygame.SRCALPHA)
         dim.fill((10, 12, 20, 105) if not self.won else (10, 12, 20, 80))
@@ -7285,7 +7485,7 @@ class ChaseArt:
         self.L = L = 2 * W * Kc
         Hh = H * Kc
         # ég
-        sky = pygame.Surface((8, 130 * Kc))
+        sky = opaque_surface((8, 130 * Kc))
         stops = [(0.0, (64, 98, 166)), (0.45, (128, 160, 204)), (0.8, (224, 210, 186)), (1.0, (250, 218, 162))]
         for y in range(sky.get_height()):
             k = y / (sky.get_height() - 1)
@@ -7541,7 +7741,7 @@ class HDChase(ModernChase):
         HW, HH = W * K, H * K
         hw = max(HW, int(round(HH * sw / sh)))
         if self.hi is None or self.hi.get_width() != hw:
-            self.hi = pygame.Surface((hw, HH))
+            self.hi = opaque_surface((hw, HH))
         self.draw_hi(self.hi)
         k = min(sw / hw, sh / HH)
         img = pygame.transform.smoothscale(self.hi, (int(hw * k), int(HH * k)))

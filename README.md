@@ -1,12 +1,12 @@
 # North & South: Határháború
 
-**Körökre osztott hadjárat és valós idejű csaták egy kitalált határvidéken, 1861-ben. Egyetlen Python-fájl, minden grafika, hang és zene kódból generálva.**
+**Körökre osztott hadjárat és valós idejű csaták egy kitalált határvidéken, 1861-ben. Egyetlen Python-fájl, minden grafika, hang és zene kódból generálva. Windowson és macOS-en is fut.**
 
 [Letöltés (North_and_South.exe)](https://github.com/benedeksebok/north_and_south/releases/)
 
 ![Kezdőképernyő](screenshots/North_and_South_screenshot_001.png)
 
-> **English summary:** A Hungarian-language strategy/action game inspired by the 16-bit classics of the late '80s. Lead the *Blue Alliance* or the *Grey League* across a fictional 16-province frontier: move armies on a turn-based campaign map, then fight real-time battles with infantry, cavalry and artillery, and chase down supply wagons in a side-scrolling mini-game. The whole game is a single Python file built on `pygame-ce`. All art, sound effects and the period-style march music are generated procedurally at startup, so there are no asset files.
+> **English summary:** A Hungarian-language strategy/action game inspired by the 16-bit classics of the late '80s. Lead the *Blue Alliance* or the *Grey League* across a fictional 16-province frontier: move armies on a turn-based campaign map, then fight real-time battles with infantry, cavalry and artillery, and chase down supply wagons in a side-scrolling mini-game. The whole game is a single Python file built on `pygame-ce`. All art, sound effects and the period-style march music are generated procedurally at startup, so there are no asset files. Runs on Windows and macOS.
 
 ---
 
@@ -16,6 +16,7 @@
 - [Képernyőképek](#képernyőképek)
 - [Telepítés és indítás](#telepítés-és-indítás)
 - [Windowsos .exe készítése](#windowsos-exe-készítése)
+- [macOS-es .app készítése](#macos-es-app-készítése)
 - [A játék menete](#a-játék-menete)
 - [Irányítás](#irányítás)
 - [Mentés és beállítások](#mentés-és-beállítások)
@@ -30,6 +31,7 @@
 - **Két kitalált frakció:** a *Kék Szövetség* az északi erdők és dombok ura, a *Szürke Liga* a déli síkságok és mocsarak népe.
 - **Hadjárati térkép:** 16 tartomány, vasútvonalak és állomások, folyók, hegyek, mocsarak. Festett hatású, nagy felbontású térkép, amely tetszőlegesen nagyítható és görgethető.
 - **Valós idejű csaták:** gyalogság, lovasság és tüzérség, terepfüggő csatamezővel (síkság, erdő, dombvidék, mocsár, télen hó). Modern stratégiajátékos irányítás: keretes kijelölés, csoportok, támadó mozgás, roham, szünet és gyorsítás.
+- **Hangulatos csatatér:** a katonák lábnyomot, a lovak patanyomot, az ágyúk keréknyomot hagynak a talajon, a lövéseket gomolygó lőporfüst kíséri.
 - **Szekérüldözés minijáték:** ha elfoglalsz egy ellenséges vasútállomást, üldözőbe veheted a menekülő ellátmányszekeret.
 - **Korabeli hangzás:** eredeti, sípos-dobos és rezesbandás induló, elöltöltős puska, ágyúdörgés, kardcsattogás és kürtjelek. Minden hang kódból szintetizálva.
 - **Modern kezelőfelület:** arany-sötétkék panelek, billentyűtippek, súgó (F1), tűrhetően skálázódó felület bármilyen ablakméretben, teljes képernyős mód.
@@ -61,19 +63,23 @@ Oldalnézetes minijáték többrétegű, festett tájjal és pixelgrafikás szer
 
 ## Telepítés és indítás
 
-**Követelmények:** Python 3.10 vagy újabb és a `pygame-ce` csomag. Python 3.14 és pygame-ce 2.5.8 alatt teszteltük, Windows 10 rendszeren.
+**Követelmények:** Python 3.10 vagy újabb és a `pygame-ce` csomag. Python 3.14 és pygame-ce 2.5.8 alatt teszteltük, Windows 10 és macOS 27 (Apple Silicon) rendszeren.
+
+**Windows:**
 
 ```bash
 pip install -r requirements.txt
 python North_and_South.py
 ```
 
-vagy közvetlenül:
+**macOS:**
 
 ```bash
-pip install pygame-ce
-python North_and_South.py
+python3 -m pip install -r requirements.txt
+python3 North_and_South.py
 ```
+
+A `requirements.txt` helyett közvetlenül is telepítheted a csomagot: `pip install pygame-ce` (macOS-en `python3 -m pip install pygame-ce`).
 
 > A sima `pygame` csomag helyett a **`pygame-ce`** (Community Edition) kell. Ha mindkettő telepítve van, ütközhetnek: ilyenkor távolítsd el a sima `pygame`-et (`pip uninstall pygame`).
 
@@ -90,9 +96,24 @@ py -m pip install pyinstaller
 py -m PyInstaller --onefile --windowed --clean --icon=North_and_South.ico North_and_South.py
 ```
 
-Az eredmény a `dist/North_and_South.exe` fájl, amely Python nélkül is fut. A build beállításait a `North_and_South.spec` fájl is tartalmazza, így a `py -m PyInstaller North_and_South.spec` paranccsal is újraépíthető.
+Az eredmény a `dist/North_and_South.exe` fájl, amely Python nélkül is fut.
 
 > Tipp: a kész `.exe`-t érdemes **GitHub Release**-ként közzétenni, nem a tárolóba feltölteni. A `.gitignore` ezért kihagyja a `build/` és `dist/` mappát.
+
+---
+
+## macOS-es .app készítése
+
+Az alkalmazást macOS-en kell elkészíteni, mert a PyInstaller mindig csak arra a rendszerre épít, amelyen fut:
+
+```bash
+python3 -m pip install -r requirements.txt pyinstaller pillow
+python3 -m PyInstaller --windowed --clean --icon=North_and_South.ico North_and_South.py
+```
+
+Az eredmény a `dist/North_and_South.app`, amely Python nélkül is fut. A `pillow` csomag az `.ico` ikon átalakításához kell.
+
+> Az így készült alkalmazás nincs Apple fejlesztői tanúsítvánnyal aláírva. Ha letöltött példányt indítasz, a macOS első alkalommal letilthatja: ilyenkor a **Rendszerbeállítások → Adatvédelem és biztonság** oldalon engedélyezheted a megnyitását.
 
 ---
 
@@ -249,7 +270,7 @@ A fájlok a játék mellé kerülnek:
 ```
 North & South/
 ├── North_and_South.py        # a teljes játék (egyetlen fájl)
-├── North_and_South.ico       # ikon a Windowsos .exe-hez
+├── North_and_South.ico       # ikon a Windowsos és a macOS-es buildhez
 ├── North_and_South.spec      # PyInstaller build-beállítások
 ├── build.txt                 # a build parancsai
 ├── requirements.txt          # Python-függőség (pygame-ce)

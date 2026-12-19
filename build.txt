@@ -1,0 +1,10 @@
+Windows (eredmény: dist/North_and_South.exe):
+
+py -m pip install -r requirements.txt pyinstaller
+py -m PyInstaller --onefile --windowed --clean --icon=North_and_South.ico North_and_South.py
+
+
+macOS (eredmény: dist/North_and_South.app):
+
+python3 -m pip install -r requirements.txt pyinstaller pillow
+python3 -m PyInstaller --windowed --clean --icon=North_and_South.ico North_and_South.py
