@@ -2,7 +2,7 @@
 
 **Körökre osztott hadjárat és valós idejű csaták egy kitalált határvidéken, 1861-ben. Egyetlen Python-fájl, minden grafika, hang és zene kódból generálva. Windowson és macOS-en is fut.**
 
-[Letöltés (North_and_South.exe)](https://github.com/benedeksebok/north_and_south/releases/)
+[Letöltés Windows-ra és Mac-re](https://github.com/benedeksebok/north_and_south/releases/)
 
 ![Kezdőképernyő](screenshots/North_and_South_screenshot_001.png)
 
