@@ -7273,147 +7273,344 @@ class HDAudio(ModernAudio):
 
 
 # ====================================================================== HD wagon chase
-def _gallop_legs(ph):
-    """Gallop leg positions (hip, knee, hoof) by phase; design units, as in draw_cav."""
-    out = []
-    for i, (hx, off, front) in enumerate(((-12, 0.0, False), (-8, 0.12, False), (9, 0.5, True), (13, 0.62, True))):
-        a = 2 * math.pi * (ph + off)
-        th = 0.62 * math.sin(a)
-        lift = max(0.0, math.cos(a))
-        L = 14.0
-        fx = hx + math.sin(th) * L * (1.15 if front else 1.0)
-        fy = -14 + math.cos(th) * L - lift * 4.5
-        mx, my = (hx + fx) / 2, (-14 + fy) / 2
-        bend = (2.2 + lift * 2.4) * (1 if front else -1)
-        out.append(((hx, -14), (mx + bend, my), (fx, fy), i in (1, 2)))
+CK = 5                  # internal resolution multiplier of the chase (1600x1000 for a 16:10 window)
+GALLOP_N = 12           # frames of the gallop cycle
+HOOF = (34, 27, 22)
+
+
+def _curve(pts, n=6):
+    """Closed Catmull-Rom curve through the points."""
+    out, m = [], len(pts)
+    for i in range(m):
+        p0, p1, p2, p3 = pts[i - 1], pts[i], pts[(i + 1) % m], pts[(i + 2) % m]
+        for j in range(n):
+            t = j / n
+            out.append(tuple(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3)
+                             for a, b, c, d in zip(p0, p1, p2, p3)))
     return out
 
 
-def draw_horse_gallop(pen, ph, coat=HORSEC, darkc=None, mane=MANE, bridle=True):
-    darkc = darkc or HD_HORSED
-    legs = _gallop_legs(ph)
-    for far in (True, False):
-        for hip, knee, foot, is_far in legs:
-            if is_far != far:
-                continue
-            col = darkc if far else coat
-            pen.line(col, hip, knee, 3.0)
-            pen.line(col, knee, foot, 2.4)
-            pen.circle((30, 24, 20), foot, 1.4)
-        if far:
-            tail = 0.5 * math.sin(2 * math.pi * ph)
-            pen.line(mane, (-15, -21), (-22, -11 + tail * 2), 2.6)
-            pen.line(mane, (-15, -21), (-20, -8 + tail * 3), 1.6)
-            pen.ellipse(darkc, -1, -17.5, 15.6, 6.8)
-            pen.ellipse(coat, -1, -18.6, 15.0, 5.9)
-            pen.ellipse(shade(coat, 22), -3, -21.2, 9, 2.0)
-            nod = 1.2 * math.sin(2 * math.pi * ph + 1.0)
-            pen.poly(coat, [(8.5, -23), (15, -34 + nod), (19.2, -32.5 + nod), (16, -17.5)])
-            pen.poly(coat, [(14, -35.5 + nod), (23.5, -30 + nod), (23, -27.2 + nod), (15, -29.6 + nod)])
-            pen.poly(darkc, [(14.2, -36.8 + nod), (15.6, -39.4 + nod), (16.8, -35.2 + nod)])
-            pen.line(mane, (9.5, -23.5), (15, -35 + nod), 2.0)
-            pen.circle((20, 16, 14), (18.2, -32.6 + nod), 0.75)
-            pen.circle((30, 20, 16), (22.6, -28.4 + nod), 0.6)
-            if bridle:
-                pen.line((60, 40, 26), (21, -28 + nod), (8, -27), 0.7)
+def _grad_poly(pen, pts, top, bottom):
+    """Polygon filled with a vertical gradient."""
+    q = [pen.p(x, y) for x, y in pts]
+    x0, y0 = int(min(p[0] for p in q)) - 1, int(min(p[1] for p in q)) - 1
+    w, h = int(max(p[0] for p in q)) - x0 + 2, int(max(p[1] for p in q)) - y0 + 2
+    m = pygame.Surface((w, h), pygame.SRCALPHA)
+    pygame.draw.polygon(m, (255, 255, 255, 255), [(x - x0, y - y0) for x, y in q])
+    g = pygame.Surface((w, h), pygame.SRCALPHA)
+    for y in range(h):
+        g.fill((*lerpc(top, bottom, y / max(1, h - 1)), 255), (0, y, w, 1))
+    g.blit(m, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+    pen.s.blit(g, (x0, y0))
 
 
-def _draw_rider(pen, f, style, charge=True):
-    coat, dark = f["coat"], shade(f["coat"], -38)
-    pen.poly(f["trim"], [(-6.5, -24.5), (4.5, -24.5), (4, -18.5), (-6, -18.5)])
-    pen.poly(shade(f["trim"], -40), [(-6, -19.8), (4, -19.8), (4, -18.5), (-6, -18.5)])
-    pen.line(f["pants"], (0, -25), (3.4, -18), 3.6)
-    pen.line(f["pants"], (3.4, -18), (2.6, -13), 3.2)
-    pen.poly(HD_BOOT, [(0.8, -14.5), (4.6, -14.5), (5.6, -11), (0.8, -11)])
-    pen.poly(coat, [(-4.6, -38.5), (3.6, -38.5), (4.6, -24.5), (-4.6, -24.5)])
-    pen.poly(dark, [(-4.6, -38.5), (-1, -38.5), (-1.2, -24.5), (-4.6, -24.5)])
-    pen.line(STRAP, (-3.8, -38), (4.2, -27), 1.3)
-    pen.rect(HD_BELT, -4.8, -27, 9.6, 2.2)
-    pen.rect(SKIN_D, -0.8, -41, 2.6, 2.8)
-    draw_head(pen, 0.6, -43.6, 3.9, style, f)
-    if charge:
-        pen.line(coat, (1, -36.5), (6.2, -42), 3.0)
-        pen.line(STEELC, (6.6, -42.6), (15, -53.5), 1.3)
-        pen.circle(BRASS, (6.4, -42.2), 1.1)
-    else:
-        pen.line(coat, (1, -35.5), (5, -29), 3.0)
-        pen.circle(HD_SKIN, (5.2, -28.8), 1.2)
+def _limb(pen, c, a, b, ra, rb):
+    """Tapering limb between two joints."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    d = math.hypot(dx, dy) or 1.0
+    nx, ny = -dy / d, dx / d
+    pen.poly(c, [(a[0] + nx * ra, a[1] + ny * ra), (b[0] + nx * rb, b[1] + ny * rb),
+                 (b[0] - nx * rb, b[1] - ny * rb), (a[0] - nx * ra, a[1] - ny * ra)])
+    pen.circle(c, a, ra)
+    pen.circle(c, b, rb)
 
 
-def draw_chase_rider(pen, f, fi, ph):
-    bob = -1.3 * abs(math.sin(2 * math.pi * ph))
-    body = Pen(pen.s, pen.q, pen.ox, pen.oy + bob * pen.q)
-    draw_horse_gallop(body, ph)
-    rider = Pen(pen.s, pen.q, pen.ox, pen.oy + (bob * 0.6) * pen.q)
-    _draw_rider(rider, f, fi, True)
+def _step(p, ang, length):
+    return (p[0] + math.sin(ang) * length, p[1] + math.cos(ang) * length)
 
 
-def _wheel(pen, cx, cy, r, rot, spokes=12):
-    pen.circle((34, 26, 20), (cx, cy), r + 0.2)
-    pen.circle(IRON, (cx, cy), r)
-    pen.circle((118, 78, 40), (cx, cy), r - 1.0)
-    pen.circle((30, 22, 16), (cx, cy), r - 2.2)
+def _horse_legs(ph, jump=False):
+    """Joints of the four legs: [(joints, front, far)]. Angles are measured from straight down, positive = forward."""
+    legs = []
+    for front, far, off in ((False, True, 0.10), (True, True, 0.60), (False, False, 0.0), (True, False, 0.48)):
+        a = 2 * math.pi * (ph + off)
+        sw, lift = math.sin(a), max(0.0, math.cos(a))
+        if front:
+            p0 = (11.5, -20.0)
+            if jump:
+                a1, a2, a3 = (1.25, -0.75, -1.2) if far else (1.0, -1.0, -1.5)
+            else:
+                a1 = 0.12 + 0.72 * sw + 0.25 * lift
+                a2 = a1 - 0.05 - 1.35 * lift
+                a3 = a2 + 0.25 - 0.5 * lift
+            lens = (8.6, 7.6, 3.0)
+        else:
+            p0 = (-11.0, -21.0)
+            if jump:
+                a1, a2, a3, = (-0.45, -1.25, -1.0) if far else (-0.25, -1.1, -0.8)
+            else:
+                a1 = 0.38 + 0.55 * sw + 0.35 * lift
+                a2 = -0.50 + 0.62 * sw - 0.45 * lift
+                a3 = 0.12 + 0.66 * sw - 0.75 * lift
+            lens = (7.6, 7.8, 7.4)
+        p1 = _step(p0, a1, lens[0])
+        p2 = _step(p1, a2, lens[1])
+        p3 = _step(p2, a3, lens[2])
+        legs.append(((p0, p1, p2, p3), front, far, a3))
+    low = max(leg[0][3][1] for leg in legs)
+    return legs, (0.0 if jump else min(0.0, -0.9 - low))
+
+
+def draw_horse_hd(pen, ph, coat=HORSEC, jump=False, harness=False, blaze=True):
+    """Galloping horse facing right, ground at y = 0. Returns the vertical shift of the body."""
+    legs, lift = _horse_legs(ph, jump)
+    pen = Pen(pen.s, pen.q, pen.ox, pen.oy + lift * pen.q)
+    dark, light = lerpc(coat, (30, 18, 14), 0.42), lerpc(coat, (255, 214, 150), 0.26)
+    sock = lerpc(coat, (28, 20, 18), 0.62)
+    wave = math.sin(2 * math.pi * ph)
+
+    def leg(joints, front, far, a3):
+        c = lerpc(coat, (26, 16, 14), 0.5) if far else coat
+        low = lerpc(sock, (20, 14, 12), 0.35) if far else sock
+        p0, p1, p2, p3 = joints
+        if front:
+            _limb(pen, c, p0, p1, 3.4, 1.75)
+            _limb(pen, c, p1, p2, 1.6, 1.15)
+            _limb(pen, low, ((p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2), p2, 1.2, 1.2)
+            _limb(pen, low, p2, p3, 1.15, 0.95)
+        else:
+            _limb(pen, c, p0, p1, 4.9, 3.0)
+            _limb(pen, c, p1, p2, 2.9, 1.45)
+            _limb(pen, low, p2, p3, 1.4, 1.05)
+        f = (math.sin(a3), math.cos(a3))
+        h = (p3[0] + f[0] * 0.2, p3[1] + f[1] * 0.2)
+        n = (f[1], -f[0])                             # toe direction
+        pen.poly(HOOF, [(h[0] - n[0] * 1.2, h[1] - n[1] * 1.2), (h[0] + n[0] * 1.3, h[1] + n[1] * 1.3),
+                        (h[0] + n[0] * 2.3 + f[0] * 1.6, h[1] + n[1] * 2.3 + f[1] * 1.6),
+                        (h[0] - n[0] * 1.3 + f[0] * 1.6, h[1] - n[1] * 1.3 + f[1] * 1.6)])
+
+    for l in legs:
+        if l[2]:
+            leg(*l)
+    # tail, streaming behind
+    tail = [(-15, -26), (-20, -28 + wave), (-26, -26 + wave * 2.2), (-32, -21.5 - wave * 2), (-27, -21.5 + wave), (-22, -21 + wave), (-16.5, -21.5)]
+    pen.poly(MANE, _curve(tail))
+    pen.path(lerpc(MANE, (150, 110, 76), 0.35), [(-16, -25), (-21, -26 + wave), (-27, -24 + wave * 1.6)], 0.5)
+    # neck and head nod around the withers
+    na = (0.10 * math.sin(2 * math.pi * ph + 0.9)) + (-0.08 if jump else 0.10)
+
+    def nk(x, y, k=1.0):
+        c, s = math.cos(na * k), math.sin(na * k)
+        dx, dy = x - 10, y + 24
+        return (10 + dx * c - dy * s, -24 + dx * s + dy * c)
+
+    pen.poly(dark, [nk(18.0, -37.5), nk(18.6, -41.6), nk(20.4, -37.6)])       # far ear
+    body = [(-17.0, -22.5), (-15.2, -26.2), (-10.5, -28.0), (-4, -26.6), (3, -26.4), (8, -28.0), nk(12.6, -32.6, 0.6), nk(16.4, -37.2),
+            nk(19.6, -38.8), nk(22.6, -36.4), nk(26.0, -32.4), nk(28.8, -29.4), nk(28.6, -27.0), nk(26.2, -26.4), nk(23.4, -28.6),
+            nk(20.6, -29.6), nk(19.0, -27.4), nk(17.6, -23.8, 0.5), (16.4, -19.6), (12.6, -15.6), (5, -14.2), (-3, -15.2), (-9, -17.2),
+            (-14.5, -16.6)]
+    _grad_poly(pen, _curve(body), light, dark)
+    _grad_poly(pen, _curve([(-16.0, -22.5), (-13.5, -26.4), (-8, -26.6), (-5.2, -22), (-8, -17.8), (-14, -17.4)]), lerpc(light, coat, 0.35), coat)
+    _grad_poly(pen, _curve([(8.2, -25.6), (12.5, -26.5), (15.6, -21), (13, -16.6), (8.6, -17.6)]), lerpc(light, coat, 0.45), coat)
+    pen.path(dark, [(-5.0, -23.5), (-4.6, -20.5), (-6.4, -17.6)], 0.4)
+    pen.path(dark, [nk(20.8, -30.2), nk(21.6, -33.0), nk(20.4, -35.0)], 0.4)  # jaw
+    for l in legs:
+        if not l[2]:
+            leg(*l)
+    # head details
+    pen.poly(lerpc(coat, (60, 40, 34), 0.55), _curve([nk(25.8, -30.8), nk(28.4, -29.4), nk(28.4, -27.2), nk(26.2, -26.8)]))
+    if blaze:
+        pen.line((236, 226, 210), nk(22.6, -35.7), nk(26.4, -31.3), 0.8)
+    pen.poly(coat, [nk(17.6, -37.2), nk(16.9, -41.4), nk(19.9, -38.2)])
+    pen.circle((18, 13, 12), nk(21.9, -34.2), 0.75)
+    pen.circle((240, 234, 224), nk(22.15, -34.5), 0.22)
+    pen.circle((24, 16, 14), nk(27.7, -28.8), 0.42)
+    pen.line((60, 38, 30), nk(28.0, -27.4), nk(26.3, -27.7), 0.3)
+    # mane: strands blown backwards
+    for i in range(9):
+        k = i / 8
+        x, y = nk(lerp(18.6, 8.6, k), lerp(-39.2, -28.4, k), lerp(1.0, 0.4, k))
+        w = math.sin(2 * math.pi * ph + i * 0.8) * 0.9
+        pen.poly(MANE, [(x + 1.0, y - 0.2), (x - 4.6, y - 0.6 + w), (x - 5.4, y + 1.8 + w), (x - 0.4, y + 3.8)])
+        pen.line(lerpc(MANE, (150, 110, 76), 0.35), (x, y + 0.7), (x - 4.4, y + 0.5 + w), 0.3)
+    strap = (58, 36, 24) if not harness else (40, 28, 22)
+    pen.path(strap, [nk(18.2, -37.6), nk(20.6, -30.6), nk(25.2, -28.0)], 0.6)  # bridle
+    pen.line(strap, nk(26.6, -32.0), nk(24.6, -27.6), 0.6)
+    pen.circle(BRASS, nk(24.9, -28.4), 0.55)
+    if harness:
+        pen.path((92, 58, 34), _curve([(9.0, -28.2), (13.8, -24.4), (14.8, -18.8), (12.8, -18.6), (11.2, -23.6)]) , 0.9)   # collar
+        pen.line(strap, (13.4, -20.4), (-17, -20.4), 0.95)                      # trace
+        pen.path(strap, [(-1.5, -26.8), (-0.6, -20), (-1.2, -14.9)], 0.9)
+        pen.path(strap, [(8, -27.6), (-1.5, -27), (-13.5, -27.2)], 0.7)
+        pen.path(strap, [(-10.5, -27.8), (-11.8, -20.4)], 0.7)
+        pen.circle(BRASS, (-0.9, -20.4), 0.8)
+        pen.circle(BRASS, (-1.5, -27.0), 0.7)
+    return lift, nk(24.9, -28.4)
+
+
+def draw_chase_rider(pen, f, fi, ph, jump=False):
+    coat = f["coat"]
+    dark, light = shade(coat, -40), lerpc(coat, (255, 240, 214), 0.22)
+    lift, bit = draw_horse_hd(pen, ph, (142, 86, 44), jump)
+    pen = Pen(pen.s, pen.q, pen.ox, pen.oy + lift * pen.q)
+    flap = math.sin(2 * math.pi * ph + 1.2)
+    # saddle blanket
+    _grad_poly(pen, [(-8.0, -27.2), (6.4, -27.4), (6.8, -19.2), (-8.6, -18.4)], coat, dark)
+    pen.path(f["trim"], [(-7.4, -26.4), (-8.0, -19.0), (6.2, -19.8), (5.8, -26.8)], 0.8)
+    pen.poly((92, 54, 30), _curve([(-6.4, -29.8), (-3, -28.0), (3, -28.0), (6.0, -30.4), (6.6, -27.4), (3.6, -24.4), (-3.4, -24.6), (-6.6, -27)]))
+    _limb(pen, (74, 70, 62), (-8.6, -29.0), (-8.6, -29.0), 2.0, 2.0)            # bedroll
+    pen.circle((116, 108, 92), (-8.6, -29.2), 1.1)
+    body = Pen(pen.s, pen.q, pen.ox, pen.oy - 0.7 * abs(flap) * pen.q)
+    # far arm with the reins
+    pen.path((60, 38, 26), [(11.2, -32.6), (17, -30.5), bit], 0.45)
+    _limb(body, dark, (3.4, -39.4), (7.6, -34.6), 1.7, 1.4)
+    _limb(body, dark, (7.6, -34.6), (10.6, -33.0), 1.4, 1.1)
+    body.circle((214, 206, 188), (11.2, -32.7), 1.25)
+    # coat tail
+    _grad_poly(body, _curve([(-3.2, -31.6), (2.6, -31), (2.0, -27.4), (-4.5, -26.4 - flap * 0.6), (-9.2, -27.8 - flap * 1.4), (-6.4, -30.4)]), coat, dark)
+    # near leg
+    pants, pd = f["pants"], shade(f["pants"], -36)
+    _limb(pen, pants, (0.2, -28.6), (6.4, -23.8), 2.7, 2.0)
+    _limb(pen, pd, (6.4, -23.8), (4.2, -18.6), 1.8, 1.5)
+    pen.line(f["trim"], (0.8, -28.8), (6.2, -24.4), 0.6)
+    _limb(pen, HD_BOOT, (5.6, -21.6), (3.4, -15.4), 1.9, 1.4)
+    pen.poly(HD_BOOT, _curve([(2.0, -16.4), (4.6, -16.4), (8.0, -14.2), (7.4, -13.0), (2.2, -13.2)]))
+    pen.line((96, 74, 58), (6.0, -21.0), (4.8, -16.8), 0.5)
+    pen.path(IRONL, [(3.4, -14.8), (3.2, -12.5), (6.4, -12.4), (5.6, -14.9)], 0.5)
+    pen.line((60, 38, 26), (3.6, -25), (4.6, -15), 0.5)
+    # torso, leaning forward
+    _grad_poly(body, _curve([(-2.6, -29.4), (-2.8, -34), (-0.8, -39.6), (2.2, -41.8), (5.6, -40.8), (6.9, -37), (5.4, -32), (3.4, -29)]), light, dark)
+    body.path(dark, [(-1.4, -36.6), (-1.4, -33), (-0.6, -30.4)], 0.5)
+    body.line(STRAP, (0.4, -40.4), (4.9, -31.8), 1.1)
+    body.line(HD_BELT, (-2.6, -30.8), (4.3, -30.6), 1.6)
+    body.rect(BRASS, 2.6, -31.4, 1.6, 1.5)
+    for k in range(3):
+        body.circle(BRASS, (6.0 - k * 0.25, -38.4 + k * 2.3), 0.42)
+    body.line(IRON, (-3.0, -30), (-10.4, -23.4 - flap * 0.5), 1.1)             # scabbard
+    body.line(IRONL, (-3.2, -30.4), (-10.2, -24.0 - flap * 0.5), 0.35)
+    # head
+    body.line(SKIN_D, (3.4, -41), (4.4, -43.4), 2.2)
+    body.line(f["trim"], (2.0, -41.2), (5.2, -41.0), 0.9)
+    draw_head(body, 5.0, -45.6, 3.5, fi, f)
+    body.circle(HD_SKIN, (8.2, -45.0), 0.6)
+    # sabre arm
+    tip = (25.5, -57.0 + flap * 0.6)
+    hand = (12.6, -46.2)
+    pts = [hand, (17, -50.6), (21.5, -54.4), tip]
+    body.path((120, 128, 144), [(x + 0.25, y + 0.45) for x, y in pts], 1.0)
+    body.path((228, 234, 242), pts, 0.7)
+    _limb(body, coat, (2.4, -39.0), (7.6, -41.4), 2.0, 1.6)
+    _limb(body, light, (7.6, -41.4), (11.6, -45.4), 1.55, 1.2)
+    body.circle(f["trim"], (2.2, -40.2), 1.4)
+    body.line(f["trim"], (10.2, -45.4), (11.8, -43.8), 0.7)
+    body.circle((222, 214, 196), hand, 1.35)
+    body.path(BRASS, [(12.4, -48.0), (14.6, -47.2), (14.2, -44.8), (12.4, -44.4)], 0.6)
+
+
+def draw_wheel_hd(pen, r, rot, spokes):
+    pen.circle((44, 40, 40), (0, 0), r)
+    pen.circle((112, 108, 106), (-0.1, -0.1), r - 0.25, 0.3)
+    pen.circle((146, 96, 50), (0, 0), r - 0.75)
+    pen.circle((92, 58, 30), (0, 0), r - 1.75)
+    # see-through between the spokes
+    pygame.draw.circle(pen.s, (0, 0, 0, 0), pen.p(0, 0), (r - 2.0) * pen.q)
     for k in range(spokes):
         a = rot + k * 2 * math.pi / spokes
-        pen.line((132, 90, 48), (cx + math.cos(a) * 1.4, cy + math.sin(a) * 1.4),
-                 (cx + math.cos(a) * (r - 1.6), cy + math.sin(a) * (r - 1.6)), 0.75)
-    pen.circle((90, 60, 32), (cx, cy), 2.0)
-    pen.circle((60, 50, 44), (cx, cy), 1.1)
-    pen.circle(IRONL, (cx - r * 0.45, cy - r * 0.62), 0.5)
+        e = (math.cos(a) * (r - 1.6), math.sin(a) * (r - 1.6))
+        pen.line((84, 52, 28), (0.15, 0.2), (e[0] + 0.15, e[1] + 0.2), 0.95)
+        pen.line((158, 106, 58), (0, 0), e, 0.6)
+    pen.circle((70, 44, 26), (0, 0), 2.0)
+    pen.circle((150, 100, 54), (-0.1, -0.1), 1.6)
+    pen.circle((50, 48, 50), (0, 0), 0.9)
+    pen.circle((150, 152, 160), (-0.25, -0.25), 0.35)
 
 
-def draw_wagon_hd(pen, f, fi, i, n=8):
-    """Covered wagon (wagon on the left, two-horse team on the right). Unit = low-res pixel, ground y=0."""
-    ph = i / n
-    rot = ph * 2 * math.pi / 8
-    jolt = -0.5 * abs(math.sin(2 * math.pi * ph * 2))
-    # horses (the farther one is darker, slightly further back/up)
-    for k, (hx, hy, col) in enumerate(((44.0, -3.0, shade(HORSEC, -34)), (37.0, 0.0, HORSEC))):
-        hp = Pen(pen.s, pen.q * 0.66, pen.ox + hx * pen.q, pen.oy + hy * pen.q)
-        draw_horse_gallop(hp, (ph + 0.18 * k) % 1.0, col, shade(col, -30))
-        # harness
-        hp.line((48, 32, 20), (-12, -21), (8, -24), 1.6)
-        hp.line((48, 32, 20), (-4, -24), (-2, -12), 1.2)
-    pen.line((50, 34, 20), (16, -9), (30, -12), 1.2)           # wagon pole
-    pen.line((70, 46, 26), (19, -30), (50, -17), 0.45)          # reins
-    pen.line((70, 46, 26), (19, -29.5), (46, -16), 0.45)
-    p = Pen(pen.s, pen.q, pen.ox, pen.oy + jolt * pen.q)
+def draw_wagon_body(pen, f, fi):
+    """Covered wagon without wheels and horses. Unit = world unit, ground y = 0."""
+    p = pen
+    wood = lerpc(f["coat"], (142, 94, 52), 0.62)
+    wd, wl = lerpc(wood, (34, 22, 16), 0.5), lerpc(wood, (255, 226, 170), 0.3)
+    iron = (52, 48, 50)
     # running gear
-    p.line((60, 40, 22), (-22, -9), (8, -8), 1.6)
-    # wagon box (boat-shaped)
-    box = lerpc(f["coat"], (112, 92, 68), 0.45)
-    p.poly(shade(box, -40), [(-33, -25.5), (-29, -12.5), (14, -12.5), (19, -25.5)])
-    p.poly(box, [(-32, -25), (-28.4, -13.2), (13.4, -13.2), (18, -25)])
-    for yy in (-21.5, -17.5):
-        p.line(shade(box, -26), (-31, yy), (16.5, yy), 0.4)
-    p.line(f["trim"], (-31.5, -24.2), (17.5, -24.2), 0.9)
-    for xx in (-20, -6, 8):
-        p.line((70, 52, 34), (xx, -24.5), (xx + 0.4, -13.4), 0.6)
-    # canvas cover
-    canvas, cdark = (238, 232, 212), (196, 186, 160)
-    top = [(-37, -40), (-31, -44.5), (-20, -46.5), (-6, -47), (8, -46), (17, -43), (22, -38.5)]
-    p.poly(cdark, [(-34, -25), (-38, -40)] + top + [(21, -25)])
-    p.poly(canvas, [(-33.2, -25.6), (-36.8, -39.6)] + [(x, y + 0.7) for x, y in top] + [(20.2, -25.6)])
-    p.poly((248, 244, 230), [(-30, -43.2), (-18, -45.4), (-4, -45.8), (8, -44.8), (6, -41.5), (-28, -40)])
-    for bx in (-24, -11, 2, 13):
-        p.line(cdark, (bx, -26), (bx + 0.8, -46 + abs(bx + 4) * 0.04), 0.7)
-    p.poly((206, 196, 170), [(-34, -27.5), (21, -27.5), (21, -25.5), (-34, -25.5)])
-    p.ellipse((58, 44, 32), 18.5, -35, 2.6, 6.5)                 # front opening
-    p.ellipse((96, 76, 52), 18.6, -35, 1.6, 5.0)
-    # driver
-    p.poly(shade(f["coat"], -30), [(14, -34), (19.5, -34), (20.5, -26), (13, -26)])
-    p.poly(f["coat"], [(14.5, -34), (19.5, -34), (20, -27), (14, -27)])
-    p.line(f["coat"], (18, -32), (21, -29.5), 1.8)
-    p.circle(HD_SKIN, (21.2, -29.4), 0.9)
-    p.rect(SKIN_D, 16, -36.2, 2, 2.2)
-    draw_head(p, 17, -38.5, 3.0, fi, f)
-    # wheels
-    _wheel(p, -20, -9.5, 9.5, rot, 8)
-    _wheel(p, 8, -7.5, 7.5, rot, 8)
+    p.line((66, 42, 24), (-24, -9.6), (13, -7.8), 1.6)
+    p.line((96, 62, 34), (-24, -10.0), (13, -8.2), 0.5)
+    for x, y in ((-21, -9.5), (9, -7.5)):
+        p.poly((74, 48, 28), [(x - 3.2, -13.5), (x + 3.2, -13.5), (x + 1.6, y), (x - 1.6, y)])
+    # driver's far side: foot board
+    p.poly(wd, [(17, -14.5), (25.6, -18.6), (26.2, -17.4), (17.4, -12.8)])
+    # box
+    top, bot = [(-36, -26), (-12, -24.6), (4, -24.6), (21.5, -26.6)], [(17, -13), (-3, -12.4), (-20, -12.4), (-31, -13.4)]
+    _grad_poly(p, top + bot, wl, wd)
+    for k in (0.3, 0.62):
+        a = [(lerp(t[0], b[0], k), lerp(t[1], b[1], k)) for t, b in zip(top, reversed(bot))]
+        p.path(wd, a, 0.4)
+        p.path(wl, [(x, y + 0.5) for x, y in a], 0.2)
+    for x, dx in ((-28, 2.6), (-17, 1.4), (-6, 0.2), (5, -1.0), (14.5, -2.0)):
+        p.line(wd, (x + 0.4, -25), (x + dx + 0.4, -12.8), 1.3)
+        p.line(lerpc(wood, wl, 0.5), (x, -25), (x + dx, -12.8), 0.9)
+        p.circle(iron, (x + 0.2, -22.6), 0.4)
+        p.circle(iron, (x + dx * 0.9, -14.6), 0.4)
+    p.path(f["trim"], [(x, y + 0.6) for x, y in top], 1.0)
+    p.path(shade(f["trim"], -60), [(x, y + 1.25) for x, y in top], 0.35)
+    # tool box and water keg on the side
+    _grad_poly(p, [(-11.6, -20.6), (-3.2, -20.6), (-3.2, -15.4), (-11.6, -15.4)], (150, 102, 58), (92, 58, 32))
+    p.line((70, 44, 26), (-11.6, -19.0), (-3.2, -19.0), 0.4)
+    p.rect(BRASS, -8.0, -19.4, 1.2, 1.4)
+    p.line(iron, (-33.0, -16.4), (-36.4, -16.4), 0.5)
+    p.line(iron, (-36.2, -16.4), (-36.2, -13.6), 0.3)
+    _grad_poly(p, [(-38.0, -13.6), (-34.4, -13.6), (-34.8, -9.4), (-37.6, -9.4)], (156, 112, 66), (92, 62, 36))   # bucket
+    p.line(iron, (-37.8, -12.2), (-34.6, -12.2), 0.4)
+    # canvas cover: hoops with slightly sagging cloth between them
+    hoops = [(-39.5, -41.0), (-28.5, -45.0), (-17.0, -45.8), (-5.5, -45.8), (6.0, -45.2), (17.5, -42.4)]
+    feet = [(-35.2, -26.0), (-25.6, -25.4), (-15.4, -24.9), (-5.2, -24.7), (5.4, -24.9), (16.6, -26.0)]
+    ridge = []
+    for a, b in zip(hoops, hoops[1:]):
+        for j in range(6):
+            t = j / 6
+            ridge.append((lerp(a[0], b[0], t), lerp(a[1], b[1], t) + 0.75 * math.sin(math.pi * t)))
+    ridge.append(hoops[-1])
+    cl, cm_, cd = (255, 250, 234), (236, 224, 196), (176, 158, 128)
+    p.poly((62, 48, 38), _curve([(17.0, -42.0), (19.4, -36), (18.6, -27), (15.4, -26), (15.0, -38)]))   # dark front opening
+    _grad_poly(p, ridge + feet[::-1], cl, lerpc(cm_, cd, 0.5))
+    for i, (h, b) in enumerate(zip(hoops, feet)):
+        def at(t, off=0.0):
+            return (lerp(h[0], b[0], t) + off - math.sin(math.pi * t) * (0.7 if i < 3 else -0.7), lerp(h[1], b[1], t))
+        rib = [at(t / 8) for t in range(9)]
+        if 0 < i < 5:
+            for off, col in ((-1.9, (232, 220, 192)), (-1.2, (218, 204, 174)), (-0.55, (198, 182, 150))):
+                p.path(col, [(x + off * (0.35 + 0.65 * j / 8), y) for j, (x, y) in enumerate(rib)][1:], 0.8)
+            p.path((255, 252, 240), [(x + 0.5, y) for x, y in rib], 0.7)
+        else:
+            p.path((206, 190, 158), rib, 0.9)
+    rnd = random.Random(5)
+    for _ in range(16):                                   # folds running up from the ties
+        i = rnd.randrange(5)
+        t = rnd.uniform(0.15, 0.85)
+        bx, by = lerp(feet[i][0], feet[i + 1][0], t), lerp(feet[i][1], feet[i + 1][1], t)
+        p.path((204, 188, 156), [(bx, by), (bx + rnd.uniform(-0.8, 0.8), by - rnd.uniform(3, 7))], 0.35)
+    p.path((150, 130, 100), feet, 0.7)
+    for i in range(16):
+        t = (i + 0.5) / 16 * 5
+        a, b = feet[int(t)], feet[int(t) + 1]
+        x, y = lerp(a[0], b[0], t % 1), lerp(a[1], b[1], t % 1)
+        p.line((112, 88, 60), (x, y - 0.6), (x + 0.2, y + 1.7), 0.35)
+    # patch
+    p.poly((214, 196, 158), [(-23.6, -34.6), (-19.8, -35), (-19.6, -31.2), (-23.2, -30.8)])
+    p.path((160, 138, 104), [(-23.6, -34.6), (-19.8, -35), (-19.6, -31.2), (-23.2, -30.8), (-23.6, -34.6)], 0.25)
+    # driver on the seat in front of the cover
+    coat, dark, light = f["coat"], shade(f["coat"], -42), lerpc(f["coat"], (255, 240, 214), 0.2)
+    p.poly((104, 66, 36), [(16.4, -27.6), (24.6, -27.6), (24.6, -26.2), (16.4, -26.2)])
+    p.line((74, 46, 26), (23, -26.4), (19.8, -20), 0.8)
+    pants = f["pants"]
+    _limb(p, shade(pants, -40), (20, -28.2), (25.6, -26.4), 1.6, 1.3)
+    _limb(p, pants, (19.8, -28.4), (25.0, -27.0), 1.7, 1.35)
+    _limb(p, pants, (25.0, -27.0), (24.4, -21.6), 1.3, 1.05)
+    p.poly(HD_BOOT, _curve([(23.2, -22.8), (25.6, -22.8), (27.4, -19.6), (26.8, -18.7), (23.2, -18.9)]))
+    _limb(p, dark, (20.8, -35.4), (25.6, -31.8), 1.2, 0.9)
+    _grad_poly(p, _curve([(17.6, -27.6), (17.4, -32), (18.6, -36.2), (20.8, -37), (22.6, -35.6), (23, -31), (22.2, -27.6)]), light, dark)
+    p.line(HD_BELT, (17.7, -29.0), (22.5, -29.0), 0.9)
+    _limb(p, coat, (20.2, -35.2), (22.0, -31.4), 1.35, 1.1)
+    _limb(p, light, (22.0, -31.4), (26.0, -31.0), 1.05, 0.8)
+    p.circle(HD_SKIN, (26.7, -31.0), 0.95)
+    p.line(SKIN_D, (20.4, -36.6), (20.8, -38.4), 1.4)
+    draw_head(p, 21.2, -40.0, 2.5, fi, f)
 
 
-WAGON_BOX = (-40, -50, 58, 2)
-RIDER_BOX = (-25, -58, 28, 3)
+CHASE_RIDER_BOX = (-35, -61, 33, 4)
+CHASE_HORSE_BOX = (-35, -46, 33, 4)
+WAGON_BODY_BOX = (-43, -50, 30, 0)
+WHEELS = ((-21.0, 9.5, 12), (9.0, 7.5, 10))        # x, radius, number of spokes
+TEAM = ((52.0, -2.2, (92, 56, 36), 0.22), (47.5, 0.0, (150, 94, 52), 0.0))    # x, y, coat, phase
 
 
 def _obst_fence(pen):
@@ -7477,277 +7674,738 @@ def _fbm(x, seed, f, octaves=4):
     return v / tot
 
 
+def _mask_haze(surf, stops):
+    """Atmospheric haze only on the painted pixels. stops: [(y, colour, alpha)] from top to bottom."""
+    w, h = surf.get_size()
+    haze = pygame.Surface((w, h), pygame.SRCALPHA)
+    for y in range(h):
+        for (y0, c0, a0), (y1, c1, a1) in zip(stops, stops[1:]):
+            if y0 <= y <= y1:
+                k = (y - y0) / max(1, y1 - y0)
+                haze.fill((*lerpc(c0, c1, k), int(lerp(a0, a1, k))), (0, y, w, 1))
+                break
+    m = pygame.mask.from_surface(surf, 127).to_surface(setcolor=(255, 255, 255, 255), unsetcolor=(0, 0, 0, 0))
+    haze.blit(m, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+    surf.blit(haze, (0, 0))
+
+
+def _chase_oak(pen, seed, pal):
+    """Leafy tree lit from the right, about 40 units high."""
+    rnd = random.Random(seed)
+    dark, mid, light, hi = pal
+    pen.poly((62, 44, 32), [(-2.4, 0), (2.6, 0), (1.5, -17), (-1.4, -17)])
+    pen.poly((104, 76, 50), [(0.6, 0), (2.6, 0), (1.5, -17), (0.5, -17)])
+    pen.line((62, 44, 32), (0, -13), (-6, -21), 1.4)
+    pen.line((74, 52, 36), (0.6, -13), (6, -20), 1.3)
+    wide = rnd.uniform(0.9, 1.15)
+    blobs = [(0, -27, 9.5), (-8 * wide, -21, 6.4), (8.4 * wide, -20.5, 6.2), (-5.5 * wide, -30, 6.6), (6 * wide, -29.5, 6.8), (0.5, -35, 5.8),
+             (-1, -19, 5.6)]
+    blobs = [(x + rnd.uniform(-1, 1), y + rnd.uniform(-1, 1), r) for x, y, r in blobs]
+
+    def dabs(col, n, dx, dy, spread, size):
+        for x, y, r in blobs:
+            for _ in range(n):
+                a, d = rnd.uniform(0, 2 * math.pi), r * spread * math.sqrt(rnd.random())
+                pen.circle(col, (x + dx * r + math.cos(a) * d, y + dy * r + math.sin(a) * d), rnd.uniform(*size))
+
+    for x, y, r in blobs:
+        pen.circle(dark, (x, y), r)
+    dabs(dark, 16, 0, 0, 1.08, (0.8, 1.5))
+    dabs(mid, 24, 0.10, -0.14, 0.86, (0.8, 1.7))
+    dabs(light, 16, 0.26, -0.32, 0.60, (0.6, 1.3))
+    dabs(hi, 8, 0.38, -0.46, 0.42, (0.45, 0.85))
+
+
+def _chase_pine(pen, seed, pal):
+    """Fir tree with drooping, ragged tiers of branches, about 48 units high."""
+    rnd = random.Random(seed)
+    dark, mid, light, hi = pal
+    pen.poly((66, 46, 34), [(-1.5, 0), (1.5, 0), (0.8, -12), (-0.8, -12)])
+    n, top = 8, -rnd.uniform(44, 49)
+    wide = rnd.uniform(9.5, 12)
+    for i in range(n):
+        k = i / (n - 1)
+        yb = lerp(-5, top + 7, k)
+        yt = min(yb - 7.5, lerp(-17, top, k))
+        hw = lerp(wide, 2.4, k ** 0.9) * rnd.uniform(0.92, 1.08)
+        m = max(3, int(hw * 1.1))
+        edge = []
+        for j in range(2 * m + 1):
+            u = j / (2 * m) * 2 - 1
+            edge.append((u * hw, yb - (1 - abs(u)) * -1.3 + (0 if j % 2 == 0 else -2.0) - abs(u) * 0.6 + rnd.uniform(-0.4, 0.4)))
+        pen.poly(dark, [(0, yt)] + edge)
+        pen.poly(mid, [(0.2, yt + 0.6)] + [(x, y - 1.3) for x, y in edge if x > -hw * 0.25])
+        for _ in range(int(3 + hw)):
+            u = rnd.uniform(0.0, 0.85)
+            x, y = u * hw, lerp(yt, yb, 0.25 + 0.72 * rnd.uniform(u, 1)) - 0.8
+            pen.line(light, (x, y), (x + 1.7, y + 1.1), 0.55)
+        for _ in range(int(1 + hw * 0.4)):
+            u = rnd.uniform(0.25, 0.85)
+            x, y = u * hw, lerp(yt, yb, 0.4 + 0.5 * u) - 0.8
+            pen.line(hi, (x, y), (x + 1.3, y + 0.8), 0.45)
+
+
+def _chase_bush(pen, seed):
+    rnd = random.Random(seed)
+    for col, n, dx, dy, size in (((38, 74, 36), 22, 0, 0, (1.2, 2.2)), ((62, 108, 48), 20, 0.5, -0.8, (0.8, 1.6)),
+                                 ((104, 150, 66), 14, 1.4, -1.8, (0.5, 1.0)), ((156, 186, 88), 7, 2.0, -2.6, (0.3, 0.6))):
+        for _ in range(n):
+            u = rnd.uniform(-1, 1)
+            pen.circle(col, (u * 5.5 + dx, -1.4 - rnd.random() * 4.2 * (1 - u * u) + dy * 0.6), rnd.uniform(*size))
+
+
+def _tuft(surf, x, y, h, cols, rnd, lean=0.0, n=7):
+    """Clump of tapering blades of grass."""
+    for _ in range(n):
+        bx = x + rnd.gauss(0, h * 0.22)
+        bh = h * rnd.uniform(0.55, 1.0)
+        tx = bx + (bx - x) * 0.7 + lean * bh + rnd.uniform(-0.15, 0.15) * bh
+        w = max(1.0, h * 0.05)
+        mx, my = (bx + tx) / 2 - (tx - bx) * 0.18, y - bh * 0.55
+        pygame.draw.polygon(surf, rnd.choice(cols), [(bx - w, y), (mx - w * 0.7, my), (tx, y - bh), (mx + w * 0.7, my), (bx + w, y)])
+
+
 class ChaseArt:
     """Layers of the painted wagon chase background (built once, then reused)."""
+    SUN = (252, 62)
 
     def __init__(self, hd):
-        Kc = K
-        self.L = L = 2 * W * Kc
-        Hh = H * Kc
-        # sky
-        sky = opaque_surface((8, 130 * Kc))
-        stops = [(0.0, (64, 98, 166)), (0.45, (128, 160, 204)), (0.8, (224, 210, 186)), (1.0, (250, 218, 162))]
-        for y in range(sky.get_height()):
-            k = y / (sky.get_height() - 1)
+        self.L = L = 2 * W * CK
+        self.sky = self._sky()
+        self.glow = self._sun()
+        self.clouds = self._clouds(L)
+        self.far = self._mountains(L)
+        self.hills = self._hills(L)
+        self.mid = self._forest(L)
+        self.meadow = self._meadow(L)
+        self.TW = W * CK
+        self.road = self._road(self.TW)
+        self.fg = self._foreground(self.TW)
+        self.near = self._near_grass(self.TW)
+        self.puffs = self._puffs()
+
+    @staticmethod
+    def _crop(surf):
+        r = surf.get_bounding_rect()
+        return surf.subsurface((0, r.y, surf.get_width(), r.h)).copy(), r.y
+
+    @staticmethod
+    def _wrap(surf, img, x, y):
+        L = surf.get_width()
+        for xx in (x - L, x, x + L):
+            if xx < L and xx + img.get_width() > 0:
+                surf.blit(img, (xx, y))
+
+    def _sky(self):
+        sky = opaque_surface((8, 140 * CK))
+        stops = [(0.0, (58, 104, 172)), (0.35, (112, 158, 206)), (0.62, (180, 204, 218)), (0.82, (246, 222, 184)), (1.0, (252, 206, 150))]
+        n = sky.get_height()
+        for y in range(n):
+            k = y / (n - 1)
             for (k0, c0), (k1, c1) in zip(stops, stops[1:]):
                 if k0 <= k <= k1:
                     sky.fill(lerpc(c0, c1, (k - k0) / (k1 - k0)), (0, y, 8, 1))
                     break
-        self.sky = sky
-        glow = pygame.Surface((260, 260), pygame.SRCALPHA)
-        for rr in range(130, 0, -4):
-            a = int(70 * (1 - rr / 130) ** 2)
-            pygame.draw.circle(glow, (255, 236, 186, a), (130, 130), rr)
-        pygame.draw.circle(glow, (255, 246, 214), (130, 130), 22)
-        self.glow = glow
-        rnd = random.Random(14)
-        q = 4                                       # drawn at low resolution, then enlarged = soft edges
-        small = pygame.Surface((L // q, 70 * Kc // q), pygame.SRCALPHA)
-        for _ in range(8):
-            cx, cy = rnd.uniform(0, L), rnd.uniform(50, 170)
-            w = rnd.uniform(140, 300)
-            for j in range(30):
-                x = cx + rnd.gauss(0, w * 0.32)
-                y = cy + rnd.gauss(0, 9) - abs(x - cx) * 0.05
-                r = rnd.uniform(16, 36)
-                for xx in (x, x - L, x + L):
-                    pygame.draw.circle(small, (252, 250, 246, 34), (xx / q, y / q), r / q)
-                    pygame.draw.circle(small, (190, 186, 204, 16), (xx / q, (y + r * 0.6) / q), r * 0.7 / q)
-        for _ in range(2):
-            small = pygame.transform.smoothscale(small, (small.get_width() // 2, small.get_height() // 2))
-            small = pygame.transform.smoothscale(small, (small.get_width() * 2, small.get_height() * 2))
-        self.clouds = pygame.transform.smoothscale(small, (L, 70 * Kc))
+        return sky
 
-        def layer(seed, base, amp, f, top_col, bot_col, ybot, snow=None, light=0.0, ridged=False):
-            if ridged:
-                hs = _periodic(L, lambda x: (1 - abs(2 * _fbm(x, seed, f) - 1)) ** 1.6)
-            else:
-                hs = _periodic(L, lambda x: _fbm(x, seed, f))
-            m = pygame.Surface((L, Hh), pygame.SRCALPHA)
-            tops = [int(base - amp * h) for h in hs]
-            for x in range(L):
-                pygame.draw.line(m, (255, 255, 255, 255), (x, tops[x]), (x, ybot))
-            g = pygame.transform.smoothscale(vgrad((4, ybot - min(tops) + 1), top_col, bot_col), (L, ybot - min(tops) + 1))
-            col = pygame.Surface((L, Hh), pygame.SRCALPHA)
-            col.blit(g, (0, min(tops)))
-            col.blit(m, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
-            for x in range(L):
-                sl = tops[(x + 3) % L] - tops[x - 3]
-                if sl != 0 and light:
-                    c = (255, 255, 255, int(min(60, abs(sl) * 6 * light))) if sl > 0 else (0, 0, 0, int(min(50, abs(sl) * 5 * light)))
-                    s2 = pygame.Surface((1, 26), pygame.SRCALPHA)
-                    s2.fill(c)
-                    col.blit(s2, (x, tops[x]))
-                if snow and tops[x] < snow:
-                    d = min(48, int((snow - tops[x]) * 0.45)) + int(_fbm(x, 7, 0.012, 3) * 8)
-                    sl = tops[(x + 14) % L] - tops[x - 14]
-                    c = lerpc((222, 226, 244), (248, 248, 252), clamp(0.5 + sl / 40, 0, 1))
-                    pygame.draw.line(col, c, (x, tops[x]), (x, tops[x] + d))
-            return col, tops
+    def _sun(self):
+        R = 62 * CK
+        q = 4
+        s = pygame.Surface((2 * R // q, 2 * R // q), pygame.SRCALPHA)
+        c = R // q
+        for rr in range(c, 0, -1):
+            k = 1 - rr / c
+            pygame.draw.circle(s, (255, 238, 196, int(150 * k ** 2.4)), (c, c), rr)
+        s = pygame.transform.smoothscale(s, (2 * R, 2 * R))
+        disc = pygame.Surface((22 * CK, 22 * CK), pygame.SRCALPHA)
+        m = 11 * CK
+        for rr in range(m, 0, -1):
+            k = clamp((m - rr) / (2.2 * CK), 0, 1)
+            pygame.draw.circle(disc, (255, 250, 228, int(255 * k * k)), (m, m), rr)
+        s.blit(disc, (R - m, R - m))
+        return s
 
-        far, ftops = layer(3, 128 * Kc, 250, 0.0034, (124, 128, 178), (178, 172, 200), 140 * Kc, snow=76 * Kc, ridged=True)
-        mid, tops = layer(8, 138 * Kc, 90, 0.004, (78, 112, 86), (98, 138, 90), 150 * Kc)
+    def _clouds(self, L):
+        rnd = random.Random(21)
+        out = pygame.Surface((L, 112 * CK), pygame.SRCALPHA)
+        out.fill((226, 230, 240, 0))
+        q = 2
+        for i in range(11):
+            low = i % 3 == 2                                  # small, distant clouds near the horizon
+            w = rnd.uniform(150, 260) if low else rnd.uniform(300, 560)
+            h = w * (0.16 if low else 0.27)
+            sw_, sh_ = int(w * 1.5 / q), int(h * 2.1 / q)
+            s = pygame.Surface((sw_, sh_), pygame.SRCALPHA)
+            s.fill((226, 230, 240, 0))                          # transparent, but light: no dark fringe after blurring
+            base = sh_ * 0.80
+            puffs = []
+            for j in range(46):
+                u = (j + rnd.random()) / 23 - 1
+                env = (1 - abs(u) ** 1.7) * (0.65 + 0.35 * math.sin(u * 5 + i))
+                r = h / q * rnd.uniform(0.16, 0.32) * (0.5 + 0.7 * env)
+                puffs.append((sw_ / 2 + u * w * 0.5 / q, base - r * 0.8 - rnd.random() * env * h * 0.95 / q, r))
+            puffs.sort(key=lambda p: p[1])
+            for dx, dy, k, col in ((0, 0, 1.0, (188, 198, 220)), (0.10, -0.14, 0.90, (222, 226, 236)), (0.20, -0.26, 0.72, (246, 244, 242)),
+                                   (0.30, -0.38, 0.46, (255, 253, 246))):
+                for x, y, r in puffs:
+                    pygame.draw.circle(s, (*col, 255), (x + dx * r, y + dy * r), r * k)
+            s.fill((200, 208, 226, 0), (0, int(base), sw_, sh_))     # flat underside
+            for _ in range(2):                                  # soft edges
+                small = pygame.transform.smoothscale(s, (max(1, sw_ // 3), max(1, sh_ // 3)))
+                s = pygame.transform.smoothscale(small, (sw_, sh_))
+            s = pygame.transform.smoothscale(s, (sw_ * q, sh_ * q))
+            s.fill((255, 255, 255, 165 if low else 215), special_flags=pygame.BLEND_RGBA_MULT)
+            x = (i + rnd.uniform(0.1, 0.8)) * L / 11
+            y = rnd.uniform(78, 90) * CK - s.get_height() if low else rnd.uniform(34, 66) * CK - s.get_height() * 0.5
+            self._wrap(out, s, int(x), int(y))
+        return out
+
+    def _mountains(self, L):
+        """Snow-capped peaks: the right side of every ridge is lit, the left one is in shadow."""
+        q, rnd = 2, random.Random(77)
+        Hh = 140 * CK
+        big = pygame.Surface((L * q, Hh * q), pygame.SRCALPHA)
+        U = CK * q                                       # world unit -> pixel of the large surface
+        rows = 26
+
+        def peak(cx, top, half, base, lit, shad, snow_t):
+            hgt = base - top
+            left, right, spur = [], [], []
+            ox = 0.0
+            jl = jr = 0.0
+            for i in range(rows + 1):
+                t = i / rows
+                jl = jl * 0.55 + rnd.uniform(-1, 1) * half * 0.05
+                jr = jr * 0.55 + rnd.uniform(-1, 1) * half * 0.05
+                ox += rnd.uniform(-1.0, 0.86) * half * 0.045
+                e = t ** 0.92
+                y = top + hgt * t
+                l, r = cx - half * e + jl * min(1, t * 6), cx + half * 1.05 * e + jr * min(1, t * 6)
+                left.append((l, y))
+                right.append((r, y))
+                spur.append((clamp(cx + ox, l + (r - l) * 0.2, r - (r - l) * 0.2), y))
+            polys = [(shad, left + spur[::-1]), (lit, spur + right[::-1])]
+            # side ridges
+            for _ in range(9):
+                i = rnd.randint(3, rows - 9)
+                n = rnd.randint(5, 9)
+                sx_, sy_ = spur[i]
+                k = rnd.uniform(0.25, 0.8)
+                j = min(rows, i + n)
+                rx, ry = right[j]
+                polys.append((lerpc(lit, shad, rnd.uniform(0.45, 0.8)),
+                              [(sx_, sy_), (lerp(spur[j][0], rx, k), ry), (lerp(spur[j][0], rx, k * 0.55), ry + hgt * 0.02), spur[min(rows, i + 3)]]))
+                lx, ly = left[j]
+                k = rnd.uniform(0.25, 0.8)
+                polys.append((lerpc(shad, lit, rnd.uniform(0.18, 0.38)),
+                              [(sx_, sy_), (lerp(spur[j][0], lx, k), ly), (lerp(spur[j][0], lx, k * 0.6), ly + hgt * 0.03), spur[min(rows, i + 2)]]))
+            if snow_t > 0:
+                m = max(2, int(rows * snow_t))
+
+                def cap(edge, col):
+                    a, b = edge[m], spur[m]
+                    zig = []
+                    for z in range(12):
+                        u = z / 11
+                        dip = 0.0 if z == 0 else hgt * rnd.choice((0.09, 0.05, 0.02, -0.02, -0.06, -0.09))
+                        zig.append((lerp(a[0], b[0], u), lerp(a[1], b[1], u) + dip))
+                    polys.append((col, edge[:m + 1] + zig[1:] + spur[:m + 1][::-1]))
+                cap(left, (164, 178, 212))
+                cap(right, (252, 248, 242))
+                for _ in range(5):                      # folds in the snow
+                    i = rnd.randint(2, max(3, m - 1))
+                    u = rnd.uniform(0.2, 0.8)
+                    x, y = lerp(spur[i][0], right[i][0], u), spur[i][1]
+                    polys.append(((214, 216, 228), [(x, y), (x + half * 0.10, y + hgt * 0.10), (x + half * 0.05, y + hgt * 0.17), (x + half * 0.02, y + hgt * 0.08)]))
+                    x = lerp(spur[i][0], left[i][0], u)
+                    polys.append(((142, 156, 194), [(x, y), (x - half * 0.10, y + hgt * 0.10), (x - half * 0.05, y + hgt * 0.18), (x - half * 0.02, y + hgt * 0.08)]))
+            for col, pts in polys:
+                for wrap in (-2 * W, 0, 2 * W):
+                    if -2 * half < cx + wrap < 2 * W + 2 * half:
+                        pygame.draw.polygon(big, col, [((x + wrap) * U, y * U) for x, y in pts])
+
+        for n, tops, halves, lit, shad, snow in ((9, (56, 80), (62, 88), (168, 166, 190), (112, 122, 164), (0.34, 0.46)),
+                                                 (12, (88, 104), (44, 66), (150, 146, 164), (92, 104, 142), (0.0, 0.0))):
+            order = list(range(n))
+            rnd.shuffle(order)
+            for i in order:
+                peak((i + rnd.uniform(0.15, 0.85)) * 2 * W / n, rnd.uniform(*tops), rnd.uniform(*halves), 138, lit, shad, rnd.uniform(*snow))
+        s = pygame.transform.smoothscale(big, (L, Hh))
+        _mask_haze(s, [(0, (206, 212, 226), 20), (80 * CK, (206, 212, 226), 60), (126 * CK, (240, 220, 200), 215), (Hh, (240, 220, 200), 225)])
+        return self._crop(s)
+
+    def _hills(self, L):
+        """Rolling, hazy hills with patches of woodland."""
+        rnd = random.Random(9)
+        s = pygame.Surface((L, 140 * CK), pygame.SRCALPHA)
+        for seed, base, amp, f, top, bot in ((31, 126, 24, 0.0030, (134, 160, 164), (168, 184, 168)), (52, 133, 24, 0.0042, (104, 142, 118), (142, 168, 122))):
+            hs = _periodic(L, lambda x: _fbm(x, seed, f, 3))
+            tops = [(base - amp * h) * CK for h in hs]
+            y0 = int(min(tops))
+            g = pygame.Surface((L, 140 * CK), pygame.SRCALPHA)
+            g.blit(pygame.transform.scale(vgrad((4, 140 * CK - y0), top, bot), (L, 140 * CK - y0)), (0, y0))
+            m = pygame.Surface((L, 140 * CK), pygame.SRCALPHA)
+            pygame.draw.polygon(m, (255, 255, 255, 255), [(0, 140 * CK)] + list(enumerate(tops)) + [(L, 140 * CK)])
+            g.blit(m, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+            for _ in range(26):
+                cx = rnd.uniform(0, L)
+                for _ in range(rnd.randint(8, 26)):
+                    x = (cx + rnd.gauss(0, 60)) % L
+                    y = tops[int(x) % L] + rnd.uniform(0, 26)
+                    r = rnd.uniform(4, 8)
+                    for xx in (x, x - L, x + L):
+                        pygame.draw.ellipse(g, lerpc(top, (54, 88, 84), 0.42), (xx - r, y - r, 2 * r, 1.7 * r))
+                        pygame.draw.ellipse(g, lerpc(top, (150, 176, 120), 0.35), (xx - r * 0.2, y - r, r, 0.8 * r))
+            s.blit(g, (0, 0))
+        return self._crop(s)
+
+    def _forest(self, L):
         rnd = random.Random(3)
-        x = 0
-        while x < L:
-            tr = hd.trees[(rnd.choice(("pine", "oak", "pine")), rnd.randint(0, 1), 0)][0]
-            k = rnd.uniform(1.0, 1.6)
-            img = pygame.transform.smoothscale(tr, (int(tr.get_width() * k), int(tr.get_height() * k)))
-            img.fill((200, 214, 206, 255), special_flags=pygame.BLEND_RGBA_MULT)
-            y = tops[int(x) % L] + rnd.uniform(6, 40)
-            for xx in (x, x - L):
-                mid.blit(img, (xx - img.get_width() / 2, y - img.get_height()))
-            x += rnd.uniform(6, 22)
-        fy0 = max(0, min(ftops) - 4)
-        self.far = (far.subsurface((0, fy0, L, 140 * Kc - fy0)).copy(), fy0)
-        my0 = max(0, min(tops) - 70)
-        self.mid = (mid.subsurface((0, my0, L, 150 * Kc - my0)).copy(), my0)
-        # meadow with fence and bushes (0.7 parallax)
-        meadow = pygame.Surface((L, 30 * Kc), pygame.SRCALPHA)
-        for xp in range(0, L, 70 * Kc):
-            for xx in (xp, xp - L):
-                pygame.draw.line(meadow, (54, 36, 20), (xx + 2, 8 * Kc), (xx + 2, 16 * Kc), 4)
-                pygame.draw.line(meadow, (118, 84, 50), (xx, 8 * Kc), (xx, 16 * Kc), 4)
-            for (y0, y1) in ((9.5, 9.8), (12.5, 12.2)):
-                for xx in (xp, xp - L):
-                    pygame.draw.line(meadow, (70, 48, 26), (xx, y0 * Kc + 2), (xx + 70 * Kc, y1 * Kc + 2), 4)
-                    pygame.draw.line(meadow, (150, 112, 70), (xx, y0 * Kc), (xx + 70 * Kc, y1 * Kc), 3)
-        for _ in range(28):
-            bx, by = rnd.uniform(0, L), rnd.uniform(6, 15) * Kc
-            for j in range(6):
-                for xx in (bx, bx - L, bx + L):
-                    pygame.draw.circle(meadow, (52, 96, 44), (xx + rnd.uniform(-12, 12), by + rnd.uniform(-5, 3)), rnd.uniform(5, 9))
-                    pygame.draw.circle(meadow, (84, 132, 60), (xx + rnd.uniform(-10, 8), by + rnd.uniform(-8, 0)), rnd.uniform(3, 6))
-        self.meadow = meadow
-        # road
-        TW = 640
-        road = pygame.Surface((TW, 18 * Kc), pygame.SRCALPHA)
-        road.blit(pygame.transform.smoothscale(vgrad((4, 18 * Kc), (172, 132, 86), (138, 100, 62)), (TW, 18 * Kc)), (0, 0))
-        for _ in range(900):
-            x, y = rnd.uniform(0, TW), rnd.uniform(2, 18 * Kc - 2)
-            c = rnd.choice(((122, 88, 54), (186, 150, 104), (150, 114, 74)))
+        F = CK
+        oaks = [((34, 66, 40), (56, 98, 48), (98, 138, 62), (158, 180, 88)), ((38, 70, 38), (70, 106, 46), (120, 148, 62), (180, 188, 92)),
+                ((30, 62, 46), (50, 94, 56), (88, 132, 70), (146, 174, 92)), ((74, 66, 36), (124, 104, 46), (172, 142, 62), (216, 186, 96))]
+        pines = [((22, 52, 46), (36, 78, 60), (62, 108, 74), (118, 150, 92)), ((24, 58, 44), (42, 86, 54), (76, 118, 66), (134, 160, 88))]
+        lib = {"oak": [build_sprite(lambda p, i=i: _chase_oak(p, 40 + i, oaks[(0, 1, 2, 0, 1, 2, 3)[i]]), (-19, -45, 19, 1), F, False)[0] for i in range(7)],
+               "pine": [build_sprite(lambda p, i=i: _chase_pine(p, 70 + i, pines[i % 2]), (-14, -51, 14, 1), F, False)[0] for i in range(6)]}
+        s = pygame.Surface((L, 146 * CK), pygame.SRCALPHA)
+        ground = pygame.Surface((L, 16 * CK), pygame.SRCALPHA)
+        ground.blit(pygame.transform.scale(vgrad((4, 16 * CK), (44, 76, 44), (92, 134, 66)), (L, 16 * CK)), (0, 0))
+        for (yb, spread, step, k0, k1, tint, haze) in ((133, 2, (24, 60), 0.52, 0.72, (206, 218, 224), 96), (137.5, 2, (34, 104), 0.68, 0.98, (255, 255, 255), 0)):
+            row = pygame.Surface(s.get_size(), pygame.SRCALPHA)
+            x, items = 0.0, []
+            while x < L - 20:
+                dens = vnoise(x * 0.004, 4.4, 12)
+                kind = "pine" if vnoise(x * 0.005, 9.1, 4) > 0.5 else "oak"
+                if rnd.random() < 0.2:
+                    kind = "oak" if kind == "pine" else "pine"
+                items.append((yb * CK + rnd.uniform(-spread, spread) * CK, x, rnd.choice(lib[kind]), rnd.uniform(k0, k1)))
+                x += rnd.uniform(*step) * (1.9 if haze == 0 and dens < 0.36 else 1.0)
+            for y, x, tr, k in sorted(items, key=lambda i: i[0]):
+                img = pygame.transform.smoothscale_by(tr, k)
+                self._wrap(row, img, int(x - img.get_width() / 2), int(y - img.get_height()))
+            row.fill((*tint, 255), special_flags=pygame.BLEND_RGBA_MULT)
+            if haze:
+                _mask_haze(row, [(0, (196, 206, 196), haze), (row.get_height(), (196, 206, 180), haze)])
+                s.blit(row, (0, 0))
+                self._wrap(s, ground, 0, 131 * CK)
+            else:
+                # undergrowth hides the foot of the trunks
+                for _ in range(700):
+                    x, y, r = rnd.uniform(0, L), rnd.uniform(134.5, 138.5) * CK, rnd.uniform(4, 10)
+                    c = rnd.choice(((38, 70, 40), (50, 86, 44), (68, 106, 50)))
+                    for xx in (x, x - L, x + L):
+                        pygame.draw.ellipse(row, c, (xx - r, y - r, 2 * r, 1.6 * r))
+                s.blit(row, (0, 0))
+        return self._crop(s)
+
+    def _meadow(self, L):
+        """Meadow with a split-rail fence, bushes and telegraph poles. The first 138..160 band is opaque."""
+        rnd = random.Random(6)
+        y0, y1 = 96, 160
+        s = pygame.Surface((L, (y1 - y0) * CK), pygame.SRCALPHA)
+
+        def Y(y):
+            return (y - y0) * CK
+        s.blit(pygame.transform.scale(vgrad((4, 22 * CK), (98, 140, 68), (134, 168, 76)), (L, 22 * CK)), (0, Y(138)))
+        for _ in range(260):                               # light and dark strips
+            x, y, w = rnd.uniform(0, L), rnd.uniform(139, 157), rnd.uniform(60, 260)
+            band = pygame.Surface((int(w), 5), pygame.SRCALPHA)
+            pygame.draw.ellipse(band, (*rnd.choice(((176, 192, 92), (84, 128, 60), (112, 152, 70))), 70), band.get_rect())
+            self._wrap(s, band, int(x), int(Y(y)))
+        cols = ((92, 134, 60), (116, 156, 70), (150, 178, 84), (80, 120, 56))
+        for i in range(1500):
+            y = 139 + 20 * i / 1500
+            x, h = rnd.uniform(0, L), lerp(5, 13, i / 1500)
+            for xx in (x, x - L, x + L):
+                if -30 < xx < L + 30:
+                    _tuft(s, xx, Y(y), h, cols, random.Random(i), 0.1, 4)
+        # telegraph line
+        n = 4
+        for i in range(n):
+            x = (i + 0.35) * L / n
+            pts = []
+            for j in range(25):
+                t = j / 24
+                pts.append((x + t * L / n, 104 + 7.5 * (4 * t * (1 - t))))
+            for wrap in (-L, 0, L):
+                for off, hx in ((0, -4.4), (0, 4.4)):
+                    pygame.draw.aalines(s, (62, 56, 60), False, [(px + wrap + hx * CK, Y(py)) for px, py in pts])
+            pole = build_sprite(lambda p: (
+                p.poly((74, 52, 36), [(-0.9, 0), (0.9, 0), (0.65, -49), (-0.65, -49)]),
+                p.poly((138, 102, 68), [(0.25, 0), (0.9, 0), (0.65, -49), (0.2, -49)]),
+                p.rect((92, 64, 42), -5.4, -45.6, 10.8, 1.2),
+                p.rect((150, 112, 74), -5.4, -45.6, 10.8, 0.4),
+                [p.rect((206, 226, 220), hx - 0.5, -47.2, 1.0, 1.7) for hx in (-4.4, 4.4)]), (-6, -50, 6, 1), CK, False)
+            self._wrap(s, pole[0], int(x - pole[1][0]), int(Y(151) - pole[1][1]))
+        bushes = [build_sprite(lambda p, i=i: _chase_bush(p, i), (-9, -10, 9, 1), CK, False)[0] for i in range(5)]
+        for _ in range(16):
+            b = pygame.transform.smoothscale_by(rnd.choice(bushes), rnd.uniform(0.7, 1.1))
+            self._wrap(s, b, int(rnd.uniform(0, L)), int(Y(rnd.uniform(144, 150)) - b.get_height()))
+        # split-rail fence
+        step = 32 * CK
+        rails, posts = [], []
+        for i in range(L // step):
+            x = i * step
+            for yy in (143.6, 147.0, 150.4):
+                rails.append((x - 8, yy + rnd.uniform(-0.5, 0.5), x + step + 8, yy + rnd.uniform(-0.5, 0.5), rnd.uniform(-10, 10)))
+            posts.append((x, rnd.uniform(-2, 2), rnd.uniform(140.4, 141.4)))
+        for wrap in (-L, 0, L):
+            for xa, ya, xb, yb, dc in rails:
+                a, b = (xa + wrap, Y(ya)), (xb + wrap, Y(yb))
+                for off, w, c in ((2, 7, (62, 44, 32)), (0, 6, (138, 106, 74)), (-2, 2, (196, 164, 118))):
+                    c = shade(c, int(dc))
+                    pygame.draw.polygon(s, c, [(a[0], a[1] + off - w / 2), (b[0], b[1] + off - w / 2 + 1), (b[0], b[1] + off + w / 2), (a[0], a[1] + off + w / 2 - 1)])
+            for x, lean, yt in posts:
+                x += wrap
+                yb = Y(154)
+                pygame.draw.polygon(s, (58, 42, 30), [(x - 6, yb), (x + 7, yb), (x + 6 + lean, Y(yt)), (x - 5 + lean, Y(yt))])
+                pygame.draw.polygon(s, (132, 100, 70), [(x - 4, yb), (x + 5, yb), (x + 4 + lean, Y(yt) + 2), (x - 3 + lean, Y(yt) + 2)])
+                pygame.draw.polygon(s, (190, 156, 110), [(x + 2, yb), (x + 5, yb), (x + 4 + lean, Y(yt) + 2), (x + 1 + lean, Y(yt) + 2)])
+                r2 = random.Random(int(x - wrap))
+                for d in (-7, 0, 7):
+                    _tuft(s, x + d, yb + 4, 17, cols, r2, 0.05, 6)
+        return s, y0
+
+    def _road(self, TW):
+        rnd = random.Random(12)
+        h = 18 * CK
+        s = opaque_surface((TW, h))
+        s.blit(pygame.transform.scale(vgrad((4, h), (194, 156, 108), (150, 110, 70)), (TW, h)), (0, 0))
+
+        def wrapped(fn, x):
             for xx in (x, x - TW, x + TW):
-                pygame.draw.circle(road, c, (xx, y), rnd.choice((1, 1, 2)))
-        for y in (8 * Kc, 13 * Kc):
-            for x in range(0, TW, 2):
-                yy = y + 1.5 * math.sin(x / TW * 2 * math.pi * 3)
-                pygame.draw.line(road, (118, 84, 50), (x, yy), (x + 2, yy), 3)
-                pygame.draw.line(road, (190, 156, 110), (x, yy + 3), (x + 2, yy + 3), 1)
-        for _ in range(60):
-            x = rnd.uniform(0, TW)
+                fn(xx)
+        for _ in range(420):                                # soft patches of dust and damp earth
+            y = rnd.uniform(0, h)
+            w, hh = rnd.uniform(40, 190), rnd.uniform(3, 9)
+            blob = pygame.Surface((int(w), int(hh)), pygame.SRCALPHA)
+            pygame.draw.ellipse(blob, (*rnd.choice(((214, 178, 128), (128, 92, 58), (176, 136, 92))), 46), blob.get_rect())
+            self._wrap(s, blob, int(rnd.uniform(0, TW)), int(y))
+        for yy, w in ((5.6, 8), (11.6, 11)):                # wheel ruts: shadow above, light below
+            for dy, ww, col in ((0, w, (132, 96, 60)), (-w * 0.3, w * 0.4, (104, 74, 46)), (w * 0.62, 2, (222, 188, 138))):
+                pts = [(x, yy * CK + dy + 2.2 * math.sin(x / TW * 2 * math.pi * 2) + 1.2 * math.sin(x / TW * 2 * math.pi * 7)) for x in range(0, TW + 8, 8)]
+                pygame.draw.polygon(s, col, [(x, y - ww / 2) for x, y in pts] + [(x, y + ww / 2) for x, y in reversed(pts)])
+        for _ in range(46):                                 # hoof prints
+            x, y = rnd.uniform(0, TW), rnd.uniform(7.5, 10) * CK
+            wrapped(lambda xx: (pygame.draw.ellipse(s, (138, 100, 64), (xx, y, 10, 5)), pygame.draw.line(s, (212, 176, 128), (xx + 1, y + 5), (xx + 8, y + 5))), x)
+        for _ in range(520):
+            x, y, r = rnd.uniform(0, TW), rnd.uniform(2, h - 2), rnd.choice((1, 1, 1.6))
+            c = rnd.choice(((124, 90, 58), (216, 184, 138), (160, 122, 82)))
+            wrapped(lambda xx: pygame.draw.circle(s, c, (xx, y), r), x)
+        for _ in range(64):                                 # stones, larger towards the viewer
+            y = rnd.choice((rnd.uniform(1, 4), rnd.uniform(14, 17))) * CK
+            x, r = rnd.uniform(0, TW), rnd.uniform(2.5, 4.5) + y / h * 3
+
+            def stone(xx):
+                pygame.draw.ellipse(s, (98, 70, 48), (xx - r, y - r * 0.3, 2.3 * r, 1.3 * r))
+                pygame.draw.ellipse(s, (142, 134, 124), (xx - r, y - r * 0.7, 2 * r, 1.4 * r))
+                pygame.draw.ellipse(s, (196, 188, 172), (xx - r * 0.3, y - r * 0.6, 1.1 * r, 0.6 * r))
+            wrapped(stone, x)
+        # grassy edges
+        edge = pygame.Surface((TW, h + 6 * CK), pygame.SRCALPHA)
+        edge.blit(s, (0, 6 * CK))
+        cols = ((92, 134, 60), (122, 160, 72), (156, 182, 86), (78, 118, 54))
+        for i in range(330):
+            x, r2 = rnd.uniform(0, TW), rnd.randrange(10 ** 6)
+            y, hgt = 6 * CK + rnd.uniform(-1, 4), rnd.uniform(9, 17)
+            wrapped(lambda xx: _tuft(edge, xx, y, hgt, cols, random.Random(r2), 0.08, 5), x)
+        return edge, 6 * CK
+
+    def _foreground(self, TW):
+        rnd = random.Random(4)
+        up = 4 * CK
+        h = H * CK - 173 * CK
+        s = pygame.Surface((TW, h + up), pygame.SRCALPHA)
+        s.blit(pygame.transform.scale(vgrad((4, h), (112, 154, 64), (44, 84, 38)), (TW, h)), (0, up))
+        n = 1500
+        for i in range(n):
+            k = i / n
+            y, hgt = up + 3 + k * (h + 10), lerp(12, 34, k)
+            base = lerpc((128, 166, 70), (62, 108, 46), k)
+            cols = (shade(base, -26), base, shade(base, 14), shade(base, -12), lerpc(base, (206, 210, 104), 0.35))
+            x, seed = rnd.uniform(0, TW), rnd.randrange(10 ** 6)
             for xx in (x, x - TW, x + TW):
-                pygame.draw.ellipse(road, (100, 98, 92), (xx, rnd.uniform(4, 16 * Kc), 6, 4))
-        for x in range(0, TW, 3):
-            h = rnd.uniform(2, 7)
-            for (yb, sgn) in ((0, 1), (18 * Kc, -1)):
-                pygame.draw.line(road, (76, 126, 54), (x, yb), (x + rnd.uniform(-2, 2), yb + sgn * h), 2)
-        self.road, self.TW = road, TW
-        # foreground
-        fg = pygame.Surface((TW, Hh - 172 * Kc + 4), pygame.SRCALPHA)
-        fg.blit(pygame.transform.smoothscale(vgrad((4, fg.get_height()), (92, 146, 62), (54, 98, 40)), fg.get_size()), (0, 0))
-        for _ in range(420):
-            x, y = rnd.uniform(0, TW), rnd.uniform(0, fg.get_height())
-            h = rnd.uniform(4, 12) * (0.6 + y / fg.get_height())
-            c = rnd.choice(((62, 112, 44), (108, 160, 70), (80, 136, 54)))
-            for xx in (x, x - TW, x + TW):
-                pygame.draw.line(fg, c, (xx, y), (xx + rnd.uniform(-3, 3), y - h), 2)
-        for _ in range(40):
-            x, y = rnd.uniform(0, TW), rnd.uniform(10, fg.get_height())
-            c = rnd.choice(((250, 240, 160), (244, 244, 250), (220, 140, 190)))
-            for xx in (x, x - TW, x + TW):
-                pygame.draw.circle(fg, c, (xx, y), 2)
-        self.fg = fg
-        self.meadow_col = ((96, 146, 74), (116, 162, 78))
+                if -50 < xx < TW + 50:
+                    _tuft(s, xx, y, hgt, cols, random.Random(seed), 0.1, 6)
+            if i % 13 == 0 and y < h:                        # wild flowers in loose groups
+                c = rnd.choice(((250, 226, 110), (246, 244, 250), (226, 130, 170), (150, 140, 226)))
+                r = lerp(1.6, 3.6, k)
+                for _ in range(rnd.randint(1, 4)):
+                    fx, fy = x + rnd.uniform(-30, 30), y - hgt * rnd.uniform(0.6, 1.0)
+                    for xx in (fx, fx - TW, fx + TW):
+                        pygame.draw.line(s, shade(base, -20), (xx, fy), (xx - 1, fy + hgt * 0.6), 1)
+                        for a in range(5):
+                            pygame.draw.circle(s, c, (xx + math.cos(a * 1.257) * r, fy + math.sin(a * 1.257) * r * 0.8), r * 0.72)
+                        pygame.draw.circle(s, (236, 176, 60) if c[2] > 120 else (180, 110, 40), (xx, fy), r * 0.55)
+        return s, up
+
+    def _near_grass(self, TW):
+        """Dark tufts right in front of the camera: they rush past faster than the ground."""
+        rnd = random.Random(8)
+        h = 22 * CK
+        s = pygame.Surface((TW, h), pygame.SRCALPHA)
+        s.fill((42, 80, 38, 0))
+        for _ in range(6):
+            cx = rnd.uniform(0, TW)
+            for _ in range(6):
+                x, hgt, seed = cx + rnd.gauss(0, 48), rnd.uniform(28, 74), rnd.randrange(10 ** 6)
+                for xx in (x, x - TW, x + TW):
+                    _tuft(s, xx, h + 6, hgt, ((34, 68, 34), (42, 80, 38), (54, 94, 44)), random.Random(seed), 0.14, 8)
+        small = pygame.transform.smoothscale(s, (TW // 3, h // 3))      # slightly out of focus
+        return pygame.transform.smoothscale(small, (TW, h))
+
+    def _puffs(self):
+        """Dust puffs: growing and fading stages."""
+        out = []
+        for v in range(3):
+            rnd = random.Random(50 + v)
+            blobs = [(rnd.gauss(0, 0.30), rnd.gauss(0, 0.22), rnd.uniform(0.28, 0.5)) for _ in range(9)]
+            stages = []
+            for i in range(10):
+                k = i / 9
+                r = int(lerp(3.0, 10.5, k ** 0.7) * CK)
+                n = 40
+                s = pygame.Surface((n, n), pygame.SRCALPHA)
+                s.fill((206, 174, 130, 0))
+                for dy, col in ((0.10, (168, 132, 92)), (-0.04, (222, 192, 148))):
+                    for x, y, rr in blobs:
+                        pygame.draw.circle(s, (*col, 255), (n / 2 + x * n * 0.42, n / 2 + (y + dy) * n * 0.42), rr * n * 0.40)
+                s = pygame.transform.smoothscale(pygame.transform.smoothscale(s, (9, 9)), (2 * r, 2 * r))
+                s.fill((255, 255, 255, int(150 * (1 - k) ** 1.2)), special_flags=pygame.BLEND_RGBA_MULT)
+                stages.append(s)
+            out.append(stages)
+        return out
 
 
-def build_pixel_sprite(fn, box, F, scale=K):
-    """Pixel-art sprite: low-resolution drawing without anti-aliasing, dark pixel outline, sharp enlargement."""
-    x0, y0, x1, y1 = box
-    fw, fh = max(1, round((x1 - x0) * F)), max(1, round((y1 - y0) * F))
-    small = pygame.Surface((fw + 2, fh + 2), pygame.SRCALPHA)
-    fn(Pen(small, F, -x0 * F + 1, -y0 * F + 1))
-    m = pygame.mask.from_surface(small, 100)
-    sil = m.to_surface(setcolor=(24, 18, 14, 255), unsetcolor=(0, 0, 0, 0))
-    out = pygame.Surface((fw + 4, fh + 4), pygame.SRCALPHA)
-    for dx, dy in ((0, 1), (2, 1), (1, 0), (1, 2)):
-        out.blit(sil, (dx, dy))
-    out.blit(small, (1, 1))
-    big = pygame.transform.scale(out, (out.get_width() * scale, out.get_height() * scale))
-    return big, ((-x0 * F + 2) * scale, (-y0 * F + 2) * scale)
+def _soft_shadow(w, h, a):
+    s = pygame.Surface((w, h), pygame.SRCALPHA)
+    for i in range(6):
+        k = i / 6
+        pygame.draw.ellipse(s, (46, 28, 20, int(a * (i + 1) / 6)), (w * k * 0.16, h * k * 0.3, w * (1 - k * 0.32), h * (1 - k * 0.6)))
+    return s
 
 
 class HDChase(ModernChase):
+    HS = 0.72           # rider and saddle horse: design unit -> world unit
+    TS = 0.74           # draught horses
+    LANE = 161          # the wagon runs on the far side of the road, the rider and the obstacles on the near side
+
     def __init__(self, game, pfac, efac, on_done):
         super().__init__(game, pfac, efac, on_done)
         self.pfac, self.efac = pfac, efac
         cache = game.__dict__.setdefault("_chase_cache", {})
+
+        def cached(key, fn):
+            if key not in cache:
+                cache[key] = fn()
+            return cache[key]
+
         if "art" not in cache:
+            if hasattr(game, "loading"):
+                game.loading("Saddling the horses…")
             cache["art"] = ChaseArt(game.hd)
         self.art = cache["art"]
-        key = ("rider_px", pfac)
-        if key not in cache:
-            f = FACTIONS[pfac]
-            cache[key] = [build_pixel_sprite(lambda p, i=i: draw_chase_rider(p, f, pfac, i / 8), RIDER_BOX, 0.72) for i in range(8)]
-        self.rider_hd = cache[key]
-        key = ("wagon_px", efac)
-        if key not in cache:
-            f = FACTIONS[efac]
-            cache[key] = [build_pixel_sprite(lambda p, i=i: draw_wagon_hd(p, f, efac, i), WAGON_BOX, 1.0) for i in range(8)]
-        self.wagon_hd = cache[key]
-        if "obst" not in cache:
-            cache["obst"] = {k: build_sprite(fn, box, K) for k, (fn, box) in OBST_DRAW.items()}
-        self.obst_hd = cache["obst"]
+        N, f, e = GALLOP_N, FACTIONS[pfac], FACTIONS[efac]
+        self.rider_hd = cached(("rider", pfac), lambda: [
+            build_sprite(lambda p, i=i: draw_chase_rider(p, f, pfac, i / N), CHASE_RIDER_BOX, self.HS * CK) for i in range(N)])
+        self.rider_jump = cached(("jump", pfac), lambda: build_sprite(lambda p: draw_chase_rider(p, f, pfac, 0.2, True), CHASE_RIDER_BOX, self.HS * CK))
+        self.team_hd = cached("team", lambda: [[
+            build_sprite(lambda p, i=i, c=c: draw_horse_hd(p, i / N, c, False, True, k == 1), CHASE_HORSE_BOX, self.TS * CK) for i in range(N)]
+            for k, (_, _, c, _) in enumerate(TEAM)])
+        self.body_hd = cached(("wagon", efac), lambda: build_sprite(lambda p: draw_wagon_body(p, e, efac), WAGON_BODY_BOX, CK))
+        self.wheel_hd = cached("wheels", lambda: [[
+            build_sprite(lambda p, i=i, r=r, n=n: draw_wheel_hd(p, r, i / 6 * 2 * math.pi / n, n), (-r - 0.6, -r - 0.6, r + 0.6, r + 0.6), CK) for i in range(6)]
+            for _, r, n in WHEELS])
+        self.obst_hd = cached("obst", lambda: {k: build_sprite(fn, box, CK) for k, (fn, box) in OBST_DRAW.items()})
+        self.shadows = cached("shadows", lambda: {"rider": _soft_shadow(46 * CK, 6 * CK, 120), "wagon": _soft_shadow(66 * CK, 8 * CK, 140),
+                                                  "team": _soft_shadow(46 * CK, 6 * CK, 120), "obst": _soft_shadow(32 * CK, 5 * CK, 110)})
+        self.icon_hd = cached(("icon", efac), self._make_icon)
         self.hi = None
+        self.sky_hi = None
         self.rf = 0.0
+        self.puffs = []             # [world x, y, vx, vy, age, life, variant]
+        self.puff_t = 0.0
+        self.air = False
+        self.dropped = {}           # barrel -> time when it fell off the wagon
+
+    def _make_icon(self):
+        s = pygame.Surface((118 * CK, 54 * CK), pygame.SRCALPHA)
+        self._draw_wagon(s, 44 * CK, 51 * CK, 0.0, 0.0, False)
+        return s.subsurface(s.get_bounding_rect()).copy()
+
+    def _puff(self, x, y, vx, vy, life):
+        self.puffs.append([x, y, vx, vy, 0.0, life * random.uniform(0.8, 1.2), random.randrange(3)])
 
     def update(self, dt):
         super().update(dt)
-        if self.state == "run":
-            self.rf += dt * (6 + 16 * clamp(self.speed / 112, 0, 1.2))
+        for p in self.puffs:
+            p[0] += p[2] * dt
+            p[1] += p[3] * dt
+            p[4] += dt
+        self.puffs = [p for p in self.puffs if p[4] < p[5]]
+        if self.state != "run":
+            return
+        for o in self.obs:
+            if o[1] == "barrel":
+                self.dropped.setdefault(id(o), self.t)
+        self.rf += dt * (6 + 16 * clamp(self.speed / 112, 0, 1.2))
+        air = self.py > 0
+        if self.air and not air:                                   # landing
+            for _ in range(7):
+                self._puff(self.px + random.uniform(-14, 16), 163, random.uniform(-6, 26), random.uniform(-9, -2), 0.7)
+        self.air = air
+        self.puff_t -= dt
+        if self.puff_t <= 0:
+            self.puff_t = 0.055
+            if not air and random.random() < 0.35 + self.speed / 160:
+                self._puff(self.px - 12 + random.uniform(-4, 4), 163, self.speed * 0.25, random.uniform(-9, -3), 0.65)
+            if self.wx - self.px < 330:
+                self._puff(self.wx - 24 + random.uniform(-5, 3), 160, self.wspeed * 0.3, random.uniform(-9, -3), 0.8)
+                if random.random() < 0.5:
+                    self._puff(self.wx + 36 + random.uniform(-4, 4), 160, self.wspeed * 0.3, random.uniform(-7, -2), 0.6)
+
+    def _draw_wagon(self, hi, x, gy, t, dist, moving=True):
+        """x, gy: ground point of the wagon in HD pixels."""
+        N = GALLOP_N
+        ph = t * 1.9
+        jolt = int(round((math.sin(t * 17) * 0.35 + math.sin(t * 29 + 1) * 0.25) * CK)) if moving else 0
+        if moving:
+            hi.blit(self.shadows["wagon"], (x - 40 * CK, gy - 4 * CK))
+            hi.blit(self.shadows["team"], (x + 27 * CK, gy - 3 * CK))
+        body, (bx, by) = self.body_hd
+        hand = (x + 26.7 * CK, gy - 31 * CK + jolt)
+        for k, (hx, hy, _, off) in enumerate(TEAM):
+            img, (ax, ay) = self.team_hd[k][int((ph + off) % 1 * N) % N]
+            if k == 1:                                             # pole between the two horses
+                pygame.draw.line(hi, (52, 34, 22), (x + 16 * CK, gy - 10 * CK), (x + 60 * CK, gy - 14 * CK), CK + 2)
+                pygame.draw.line(hi, (112, 74, 42), (x + 16 * CK, gy - 10 * CK - 1), (x + 60 * CK, gy - 14 * CK - 1), CK - 2)
+            hi.blit(img, (x + hx * CK - ax, gy + hy * CK - ay))
+            back = (x + (hx + 5.6) * CK, gy + (hy - 21.4) * CK)     # reins, sagging a little
+            mid = ((hand[0] + back[0]) / 2, (hand[1] + back[1]) / 2 + 2.2 * CK)
+            pts = [tuple((1 - u) ** 2 * a + 2 * u * (1 - u) * b + u * u * c for a, b, c in zip(hand, mid, back)) for u in (i / 8 for i in range(9))]
+            pygame.draw.lines(hi, (58, 36, 24), False, pts, 2)
+            if k == 1:                                             # trace chain to the wagon
+                pygame.draw.line(hi, (52, 40, 34), (x + (hx - 12.4) * CK, gy - 15 * CK), (x + 17 * CK, gy - 10 * CK), 3)
+        # far wheels
+        for (wx, r, n), sprs in zip(WHEELS, self.wheel_hd):
+            img, (ax, ay) = sprs[int((dist / r + 0.3) / (2 * math.pi / n) % 1 * 6) % 6]
+            far = self.__dict__.setdefault("_farw", {})
+            key = id(img)
+            if key not in far:
+                d = img.copy()
+                d.fill((110, 100, 100, 255), special_flags=pygame.BLEND_RGBA_MULT)
+                far[key] = d
+            hi.blit(far[key], (x + (wx + 3.2) * CK - ax, gy - (r + 1.8) * CK - ay))
+        hi.blit(body, (x - bx, gy - by + jolt))
+        for (wx, r, n), sprs in zip(WHEELS, self.wheel_hd):
+            img, (ax, ay) = sprs[int((dist / r) / (2 * math.pi / n) % 1 * 6) % 6]
+            hi.blit(img, (x + wx * CK - ax, gy - r * CK - ay))
+
+    def _draw_obstacle(self, hi, o, ox, sx):
+        img, _ = self.obst_hd[o[1]]
+        fw, fh = self.osp[o[1]].get_size()
+        x, y = int(ox * CK) + sx, (self.GROUND + 4) * CK
+        shw = int((fw + 6) * CK)
+        hi.blit(pygame.transform.scale(self.shadows["obst"], (shw, 5 * CK)), (x - 2 * CK, y - 3 * CK))
+        lift = 0
+        if o[1] == "barrel":                                        # tumbles off the tail of the wagon
+            age = self.t - self.dropped.get(id(o), -9.0)
+            if self.state == "run" and age < 0.75:
+                u = age / 0.45
+                lift = int((14 * (1 - u * u) if u < 1 else 3.2 * math.sin(math.pi * (age - 0.45) / 0.3)) * CK)
+                img = pygame.transform.rotozoom(img, -90 * min(1.0, u) + 90 if u < 1 else 0, 1)
+        if o[2]:                                                    # knocked over
+            img = pygame.transform.rotozoom(img, -11, 1)
+        hi.blit(img, (x + (fw * CK - img.get_width()) // 2, y - lift - img.get_height() + 1))
 
     def draw_hi(self, hi):
         art = self.art
         hw, hh = hi.get_size()
         cam = self.px
-        sx = int(random.uniform(-2, 2) * K) if self.shake > 0 else 0
-        hi.blit(pygame.transform.scale(art.sky, (hw, art.sky.get_height())), (0, 0))
-        hi.blit(art.glow, (250 * K - 130, 64 * K - 130))
+        sx = int(random.uniform(-2, 2) * CK) if self.shake > 0 else 0
+        if self.sky_hi is None or self.sky_hi.get_width() != hw:
+            self.sky_hi = pygame.transform.scale(art.sky, (hw, art.sky.get_height())).convert(hi)
+            gw = art.glow.get_width() // 2
+            self.sky_hi.blit(art.glow, (art.SUN[0] * CK - gw, art.SUN[1] * CK - gw))
+        hi.blit(self.sky_hi, (0, 0))
 
-        def tiled(img, speed, y, period=None):
-            P = period or img.get_width()
-            off = int(cam * K * speed) % P
-            x = -off
+        def tiled(img, speed, y, drift=0.0):
+            P = img.get_width()
+            x = -(int(cam * CK * speed + drift) % P)
             while x < hw:
                 hi.blit(img, (x, y))
                 x += P
 
-        tiled(art.clouds, 0.05, 0)
-        tiled(art.far[0], 0.12, art.far[1])
-        tiled(art.mid[0], 0.35, art.mid[1])
-        y0 = 140 * K
-        hi.blit(pygame.transform.smoothscale(vgrad((4, 20 * K), art.meadow_col[0], art.meadow_col[1]), (hw, (self.GROUND - 2) * K - y0 + 2)), (0, y0))
-        tiled(art.meadow, 0.7, y0 - 2 * K)
-        tiled(art.road, 1.0, (self.GROUND - 4) * K)
-        tiled(art.fg, 1.0, 172 * K - 4)
-        # obstacles
-        for o in self.obs:
-            ox = o[0] - cam + self.RX
-            if -40 < ox < hw / K + 40:
-                img, (ax, ay) = self.obst_hd[o[1]]
-                fw, fh = self.osp[o[1]].get_size()
-                pygame.draw.ellipse(hi, (60, 44, 30, 90), (int(ox * K) + sx, (self.GROUND + 2) * K, fw * K, 8))
-                y = (self.GROUND + 4 - fh) * K
-                if o[2]:
-                    img = pygame.transform.rotate(img, -8)
-                hi.blit(img, (int(ox * K) - 1 + sx, y - 1 + (2 if o[1] == "log" else 0)))
-        # wagon
+        tiled(art.clouds, 0.04, 0, pygame.time.get_ticks() * 0.006)
+        tiled(art.far[0], 0.08, art.far[1])
+        tiled(art.hills[0], 0.18, art.hills[1])
+        tiled(art.mid[0], 0.38, art.mid[1])
+        tiled(art.meadow[0], 0.7, art.meadow[1] * CK)
+        tiled(art.road[0], 1.0, (self.GROUND - 4) * CK - art.road[1])
+        # wagon; a barrel that has just fallen off is still behind it
         gap = self.wx - self.px
         wxs = self.RX + gap
-        if wxs < hw / K + 60:
-            fr = int(self.t * 12) % 8
-            img, (ax, ay) = self.wagon_hd[fr]
-            gy = (self.GROUND + 3) * K + int(math.sin(self.t * 14) * 1.5)
-            pygame.draw.ellipse(hi, (50, 36, 24), (int(wxs * K) - 40 * K + sx, gy - 10, 98 * K, 16))
-            hi.blit(img, (int(wxs * K - ax) + sx, int(gy - ay)))
-        # dust
-        for d in self.dust:
-            a = int(110 * clamp(d[4] / 0.5, 0, 1))
-            r = int((2 + (0.5 - d[4]) * 10) * K)
-            dust = pygame.Surface((r * 2, r * 2), pygame.SRCALPHA)
-            pygame.draw.circle(dust, (206, 178, 136, a), (r, r), r)
-            hi.blit(dust, (d[0] * K - r, d[1] * K - r))
+        shown = [(o, o[0] - cam + self.RX) for o in self.obs if -40 < o[0] - cam + self.RX < hw / CK + 40]
+        late = []
+        for o, ox in shown:
+            if o[1] == "barrel" and ox > wxs - 44:
+                self._draw_obstacle(hi, o, ox, sx)
+            else:
+                late.append((o, ox))
+        if wxs < hw / CK + 60:
+            self._draw_wagon(hi, int(wxs * CK) + sx, self.LANE * CK, self.t, self.wx)
+        for o, ox in late:
+            self._draw_obstacle(hi, o, ox, sx)
         # rider
-        fr = int(self.rf) % 8 if self.py <= 0 else 3
-        img, (ax, ay) = self.rider_hd[fr]
-        shw = int(36 * K * (1 - min(0.6, self.py / 60)))
-        sh = pygame.Surface((shw, 14), pygame.SRCALPHA)
-        pygame.draw.ellipse(sh, (40, 28, 18, 110), sh.get_rect())
-        hi.blit(sh, (self.RX * K - shw // 2 + sx, (self.GROUND + 2) * K - 7))
+        air = self.py > 0
+        img, (ax, ay) = self.rider_jump if air else self.rider_hd[int(self.rf / 8 * GALLOP_N) % GALLOP_N]
+        k = 1 - min(0.5, self.py / 90)
+        shs = self.shadows["rider"]
+        sh = pygame.transform.scale(shs, (int(shs.get_width() * k), int(shs.get_height() * k)))
+        sh.set_alpha(int(255 * k))
+        gy = (self.GROUND + 4) * CK
+        hi.blit(sh, (self.RX * CK - sh.get_width() // 2 + sx, gy - sh.get_height() // 2))
+        ang = 13 * clamp(self.vy / self.JUMP_V, -1, 1) if air else 0.0
         if self.stumble > 0:
-            r = pygame.transform.rotate(img, 14)
-            hi.blit(r, r.get_rect(center=(self.RX * K + sx, int((self.GROUND + 2 - self.py) * K - ay + img.get_height() / 2))))
+            ang -= 11 * math.sin(math.pi * clamp(self.stumble / 0.8, 0, 1))
+        x, y = self.RX * CK + sx, gy - int(self.py * CK)
+        if abs(ang) > 0.5:                                          # rotated around the belly of the horse
+            piv = pygame.Vector2(ax, ay - 20 * self.HS * CK)
+            ctr = pygame.Vector2(img.get_rect().center)
+            r = pygame.transform.rotozoom(img, ang, 1)
+            c = pygame.Vector2(x, y - 20 * self.HS * CK) + (ctr - piv).rotate(-ang)
+            hi.blit(r, r.get_rect(center=(int(c.x), int(c.y))))
         else:
-            hi.blit(img, (int(self.RX * K - ax) + sx, int((self.GROUND + 2 - self.py) * K - ay)))
-        if wxs >= hw / K + 10:
+            hi.blit(img, (int(x - ax), int(y - ay)))
+        # dust
+        for px, py, _, _, age, life, v in self.puffs:
+            p = art.puffs[v][min(9, int(age / life * 10))]
+            hi.blit(p, ((px - cam + self.RX) * CK - p.get_width() / 2 + sx, py * CK - p.get_height() * 0.62))
+        fg, up = art.fg
+        tiled(fg, 1.0, 173 * CK - up)
+        tiled(art.near, 1.45, hh - art.near.get_height())
+        if wxs >= hw / CK + 40:                                      # the wagon is out of sight
             t = (self.t * 3) % 1
             for k in range(3):
-                x = hw - 70 + k * 18 + int(t * 6)
-                pygame.draw.polygon(hi, (255, 214, 110), [(x, (self.GROUND - 40) * K), (x + 12, (self.GROUND - 36) * K), (x, (self.GROUND - 32) * K)])
+                x = hw - 24 * CK + k * 6 * CK + int(t * 2 * CK)
+                for d, col in ((2, (60, 40, 20)), (0, (255, 214, 110))):
+                    pygame.draw.polygon(hi, col, [(x + d, (self.GROUND - 40) * CK + d), (x + 4 * CK + d, (self.GROUND - 36) * CK + d), (x + d, (self.GROUND - 32) * CK + d)])
 
     def draw(self, screen):
         g = self.game
         s = g.s
         sw, sh = screen.get_size()
-        HW, HH = W * K, H * K
+        HW, HH = W * CK, H * CK
         hw = max(HW, int(round(HH * sw / sh)))
         if self.hi is None or self.hi.get_width() != hw:
             self.hi = opaque_surface((hw, HH))
         self.draw_hi(self.hi)
         k = min(sw / hw, sh / HH)
-        img = pygame.transform.smoothscale(self.hi, (int(hw * k), int(HH * k)))
+        size = (int(hw * k), int(HH * k))
+        img = self.hi if size == self.hi.get_size() else pygame.transform.smoothscale(self.hi, size)
         if img.get_height() < sh:
             screen.fill(self.art.sky.get_at((0, 0)), (0, 0, sw, sh // 2))
-            screen.fill((54, 98, 40), (0, sh // 2, sw, sh - sh // 2))
+            screen.fill((26, 52, 28), (0, sh // 2, sw, sh - sh // 2))
         screen.blit(img, ((sw - img.get_width()) // 2, (sh - img.get_height()) // 2))
         mouse = pygame.mouse.get_pos()
         # HUD
@@ -7769,14 +8427,14 @@ class HDChase(ModernChase):
         k2 = clamp((gap - 24) / 300, 0, 1)
         fl = flag_art(self.pfac, int(22 * s), int(15 * s), False)
         screen.blit(fl, (tr.x - fl.get_width() // 2, tr.centery - fl.get_height() // 2))
-        wimg = self.wagon_hd[0][0]
+        wimg = self.icon_hd
         wi = g.__dict__.setdefault("_chase_icon", {}).get((self.efac, round(s, 2)))
         if wi is None:
-            hgt = int(20 * s)
-            wi = pygame.transform.scale(wimg, (int(wimg.get_width() * hgt / wimg.get_height()), hgt))
+            hgt = int(17 * s)
+            wi = pygame.transform.smoothscale(wimg, (int(wimg.get_width() * hgt / wimg.get_height()), hgt))
             g._chase_icon[(self.efac, round(s, 2))] = wi
         screen.blit(wi, (int(tr.x + tr.w * k2) - wi.get_width() // 2, tr.centery - wi.get_height() + int(6 * s)))
-        g.text(screen, f"{int(max(0, gap - 24))} m", (tr.right + int(22 * s), tr.centery), 15, PARCH, True, "midleft")
+        g.text(screen, f"{int(max(0, gap - 24))} m", (tr.right + int(30 * s), tr.centery), 15, PARCH, True, "midleft")
         left = max(0, 35 - self.t) if self.state == "run" else 35
         serif_text(g, screen, f"{int(left)} s", (r.right - int(24 * s), r.centery), 22, PARCH if left > 8 else (240, 110, 90), True, "midright")
         if self.state == "intro":

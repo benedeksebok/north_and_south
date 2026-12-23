@@ -251,7 +251,7 @@ The files are placed next to the game:
 - **Procedural graphics:** every image is drawn from code:
   - the provinces on the map are Voronoi cells distorted with noise;
   - the figures are vector sprites drawn with supersampled anti-aliasing;
-  - the characters of the wagon chase are pixel art;
+  - the wagon chase has its own set of larger figures: a 12-frame gallop, rolling wheels and dust;
   - the landscapes are multi-layered, repeating (parallax) backgrounds.
 - **Procedural sound:** the effects and the music are produced at startup by a custom wavetable synthesizer:
   - the music consists of fife, cornet, tuba, horns, snare and bass drum, cymbals and hall reverb;
