@@ -1,69 +1,69 @@
-# North & South: Határháború
+# North & South: Border War
 
-**Körökre osztott hadjárat és valós idejű csaták egy kitalált határvidéken, 1861-ben. Egyetlen Python-fájl, minden grafika, hang és zene kódból generálva. Windowson és macOS-en is fut.**
+**A turn-based campaign with real-time battles on a fictional frontier in 1861. A single Python file, with all graphics, sound and music generated from code. Runs on Windows and macOS.**
 
-[Letöltés Windows-ra és Mac-re](https://github.com/benedeksebok/north_and_south/releases/)
+[Download for Windows and Mac](https://github.com/benedeksebok/north_and_south/releases/)
 
-![Kezdőképernyő](screenshots/North_and_South_screenshot_001.png)
+![Title screen](screenshots/North_and_South_screenshot_001.png)
 
-> **English summary:** A Hungarian-language strategy/action game inspired by the 16-bit classics of the late '80s. Lead the *Blue Alliance* or the *Grey League* across a fictional 16-province frontier: move armies on a turn-based campaign map, then fight real-time battles with infantry, cavalry and artillery, and chase down supply wagons in a side-scrolling mini-game. The whole game is a single Python file built on `pygame-ce`. All art, sound effects and the period-style march music are generated procedurally at startup, so there are no asset files. Runs on Windows and macOS.
-
----
-
-## Tartalom
-
-- [Jellemzők](#jellemzők)
-- [Képernyőképek](#képernyőképek)
-- [Telepítés és indítás](#telepítés-és-indítás)
-- [Windowsos .exe készítése](#windowsos-exe-készítése)
-- [macOS-es .app készítése](#macos-es-app-készítése)
-- [A játék menete](#a-játék-menete)
-- [Irányítás](#irányítás)
-- [Mentés és beállítások](#mentés-és-beállítások)
-- [Technikai háttér](#technikai-háttér)
-- [A projekt felépítése](#a-projekt-felépítése)
-- [Jogi megjegyzés](#jogi-megjegyzés)
+> **Summary:** A strategy/action game inspired by the 16-bit classics of the late '80s. Lead the *Blue Alliance* or the *Grey League* across a fictional 16-province frontier: move armies on a turn-based campaign map, then fight real-time battles with infantry, cavalry and artillery, and chase down supply wagons in a side-scrolling mini-game. The whole game is a single Python file built on `pygame-ce`. All art, sound effects and the period-style march music are generated procedurally at startup, so there are no asset files.
 
 ---
 
-## Jellemzők
+## Contents
 
-- **Két kitalált frakció:** a *Kék Szövetség* az északi erdők és dombok ura, a *Szürke Liga* a déli síkságok és mocsarak népe.
-- **Hadjárati térkép:** 16 tartomány, vasútvonalak és állomások, folyók, hegyek, mocsarak. Festett hatású, nagy felbontású térkép, amely tetszőlegesen nagyítható és görgethető.
-- **Valós idejű csaták:** gyalogság, lovasság és tüzérség, terepfüggő csatamezővel (síkság, erdő, dombvidék, mocsár, télen hó). Modern stratégiajátékos irányítás: keretes kijelölés, csoportok, támadó mozgás, roham, szünet és gyorsítás.
-- **Hangulatos csatatér:** a katonák lábnyomot, a lovak patanyomot, az ágyúk keréknyomot hagynak a talajon, a lövéseket gomolygó lőporfüst kíséri.
-- **Szekérüldözés minijáték:** ha elfoglalsz egy ellenséges vasútállomást, üldözőbe veheted a menekülő ellátmányszekeret.
-- **Korabeli hangzás:** eredeti, sípos-dobos és rezesbandás induló, elöltöltős puska, ágyúdörgés, kardcsattogás és kürtjelek. Minden hang kódból szintetizálva.
-- **Modern kezelőfelület:** arany-sötétkék panelek, billentyűtippek, súgó (F1), tűrhetően skálázódó felület bármilyen ablakméretben, teljes képernyős mód.
-- **Egyetlen fájl:** nincs szükség külső képekre vagy hangfájlokra. Csak a `pygame-ce` csomag kell.
-
----
-
-## Képernyőképek
-
-### Kezdőképernyő
-A háttérben a hadjárati térkép úszik, menetelő csapatokkal és tüzelő ágyúkkal.
-
-![Kezdőképernyő](screenshots/North_and_South_screenshot_001.png)
-
-### Új hadjárat: oldal és nehézség választása
-![Oldalválasztás](screenshots/North_and_South_screenshot_002.png)
-
-### Hadjárati térkép
-Tartományok, vasútvonalak, fővárosok és a két fél seregei. Fent a kincstár, a dátum és a terület aránya látható.
-
-![Hadjárati térkép](screenshots/North_and_South_screenshot_003.png)
-
-### Szekérüldözés
-Oldalnézetes minijáték többrétegű, festett tájjal és pixelgrafikás szereplőkkel.
-
-![Szekérüldözés](screenshots/North_and_South_screenshot_004.png)
+- [Features](#features)
+- [Screenshots](#screenshots)
+- [Installation and running](#installation-and-running)
+- [Building the Windows .exe](#building-the-windows-exe)
+- [Building the macOS .app](#building-the-macos-app)
+- [How to play](#how-to-play)
+- [Controls](#controls)
+- [Saving and settings](#saving-and-settings)
+- [Technical background](#technical-background)
+- [Project structure](#project-structure)
+- [Legal notice](#legal-notice)
 
 ---
 
-## Telepítés és indítás
+## Features
 
-**Követelmények:** Python 3.10 vagy újabb és a `pygame-ce` csomag. Python 3.14 és pygame-ce 2.5.8 alatt teszteltük, Windows 10 és macOS 27 (Apple Silicon) rendszeren.
+- **Two fictional factions:** the *Blue Alliance* is lord of the northern woods and hills, the *Grey League* is the people of the southern plains and swamps.
+- **Campaign map:** 16 provinces, railway lines and stations, rivers, mountains, swamps. A painterly, high-resolution map that can be freely zoomed and scrolled.
+- **Real-time battles:** infantry, cavalry and artillery on terrain-dependent battlefields (plains, forest, hills, swamp, snow in winter). Modern strategy-game controls: box selection, groups, attack move, charge, pause and speed-up.
+- **Atmospheric battlefield:** soldiers leave footprints, horses leave hoofprints and cannons leave wheel ruts on the ground, and shots are accompanied by billowing gunpowder smoke.
+- **Wagon chase mini-game:** if you capture an enemy railway station, you can pursue the fleeing supply wagon.
+- **Period sound:** an original fife-and-drum and brass band march, muzzle-loading muskets, cannon thunder, clashing swords and bugle calls. Every sound is synthesized from code.
+- **Modern interface:** gold and dark blue panels, key hints, help (F1), an interface that scales reasonably well to any window size, fullscreen mode.
+- **Single file:** no external images or sound files needed. Only the `pygame-ce` package is required.
+
+---
+
+## Screenshots
+
+### Title screen
+The campaign map drifts in the background, with marching troops and firing cannons.
+
+![Title screen](screenshots/North_and_South_screenshot_001.png)
+
+### New campaign: choosing a side and difficulty
+![Choosing a side](screenshots/North_and_South_screenshot_002.png)
+
+### Campaign map
+Provinces, railway lines, capitals and the armies of both sides. The treasury, the date and the share of territory are shown at the top.
+
+![Campaign map](screenshots/North_and_South_screenshot_003.png)
+
+### Wagon chase
+A side-scrolling mini-game with a multi-layered, painted landscape and pixel-art characters.
+
+![Wagon chase](screenshots/North_and_South_screenshot_004.png)
+
+---
+
+## Installation and running
+
+**Requirements:** Python 3.10 or newer and the `pygame-ce` package. Tested with Python 3.14 and pygame-ce 2.5.8 on Windows 10 and macOS 27 (Apple Silicon).
 
 **Windows:**
 
@@ -79,202 +79,202 @@ python3 -m pip install -r requirements.txt
 python3 North_and_South.py
 ```
 
-A `requirements.txt` helyett közvetlenül is telepítheted a csomagot: `pip install pygame-ce` (macOS-en `python3 -m pip install pygame-ce`).
+Instead of using `requirements.txt`, you can also install the package directly: `pip install pygame-ce` (on macOS `python3 -m pip install pygame-ce`).
 
-> A sima `pygame` csomag helyett a **`pygame-ce`** (Community Edition) kell. Ha mindkettő telepítve van, ütközhetnek: ilyenkor távolítsd el a sima `pygame`-et (`pip uninstall pygame`).
+> You need **`pygame-ce`** (Community Edition), not the plain `pygame` package. If both are installed they may conflict: in that case remove plain `pygame` (`pip uninstall pygame`).
 
-Az első indításkor a játék kb. 4 másodperc alatt megrajzolja a HD térképet (töltésjelző sáv mutatja). A zenét és a ritkábban használt hangokat a háttérben állítja elő, ezért a zene kb. 3 másodperccel a kezdőképernyő megjelenése után indul.
+On first launch the game draws the HD map in about 4 seconds (shown by a loading bar). The music and the less frequently used sounds are generated in the background, so the music starts about 3 seconds after the title screen appears.
 
 ---
 
-## Windowsos .exe készítése
+## Building the Windows .exe
 
-Önálló, telepítést nem igénylő `.exe` a [PyInstaller](https://pyinstaller.org/) segítségével készíthető:
+A standalone `.exe` that needs no installation can be built with [PyInstaller](https://pyinstaller.org/):
 
 ```bash
 py -m pip install pyinstaller
 py -m PyInstaller --onefile --windowed --clean --icon=North_and_South.ico North_and_South.py
 ```
 
-Az eredmény a `dist/North_and_South.exe` fájl, amely Python nélkül is fut.
+The result is `dist/North_and_South.exe`, which runs without Python.
 
-> Tipp: a kész `.exe`-t érdemes **GitHub Release**-ként közzétenni, nem a tárolóba feltölteni. A `.gitignore` ezért kihagyja a `build/` és `dist/` mappát.
+> Tip: publish the finished `.exe` as a **GitHub Release** rather than uploading it to the repository. This is why `.gitignore` excludes the `build/` and `dist/` folders.
 
 ---
 
-## macOS-es .app készítése
+## Building the macOS .app
 
-Az alkalmazást macOS-en kell elkészíteni, mert a PyInstaller mindig csak arra a rendszerre épít, amelyen fut:
+The application has to be built on macOS, because PyInstaller only ever builds for the system it runs on:
 
 ```bash
 python3 -m pip install -r requirements.txt pyinstaller pillow
 python3 -m PyInstaller --windowed --clean --icon=North_and_South.ico North_and_South.py
 ```
 
-Az eredmény a `dist/North_and_South.app`, amely Python nélkül is fut. A `pillow` csomag az `.ico` ikon átalakításához kell.
+The result is `dist/North_and_South.app`, which runs without Python. The `pillow` package is needed to convert the `.ico` icon.
 
-> Az így készült alkalmazás nincs Apple fejlesztői tanúsítvánnyal aláírva. Ha letöltött példányt indítasz, a macOS első alkalommal letilthatja: ilyenkor a **Rendszerbeállítások → Adatvédelem és biztonság** oldalon engedélyezheted a megnyitását.
+> An application built this way is not signed with an Apple developer certificate. If you launch a downloaded copy, macOS may block it the first time: you can allow it to open under **System Settings → Privacy & Security**.
 
 ---
 
-## A játék menete
+## How to play
 
-### A cél
-**Foglald el az ellenfél fővárosát**, mielőtt ő foglalná el a tiéd. A Kék Szövetség fővárosa **Fagyvár**, a Szürke Ligáé **Porvár**.
+### Objective
+**Capture the enemy capital** before the enemy captures yours. The capital of the Blue Alliance is **Frosthold**, that of the Grey League is **Dusthold**.
 
-### A hadjárat
-- A játék körökre osztott, egy kör egy hónap (a hadjárat 1861 tavaszán kezdődik). A **december–február** közötti hónapok télnek számítanak: havas térkép és havas csatamezők.
-- Egy körben minden sereged egyszer léphet egy **szomszédos** tartományba. Ha saját sereg áll ott, a két sereg egyesül. Ha ellenséges, csata következik. Ha üres ellenséges tartományba lépsz, elfoglalod.
-- **Jövedelem** minden kör végén, tartományonként:
+### The campaign
+- The game is turn-based, and one turn is one month (the campaign starts in the spring of 1861). The months from **December to February** count as winter: a snowy map and snowy battlefields.
+- Each of your armies can move once per turn into a **neighbouring** province. If one of your own armies is there, the two merge. If an enemy army is there, a battle follows. If you move into an empty enemy province, you capture it.
+- **Income** at the end of every turn, per province:
 
-  | Tartomány | Arany / hónap |
+  | Province | Gold / month |
   |---|---|
-  | Alap | +1 |
-  | Vasútállomás | +1 |
-  | Főváros | +2 |
+  | Base | +1 |
+  | Railway station | +1 |
+  | Capital | +2 |
 
-- **Toborzás** (T): az új egységek a fővárosodban álló sereghez csatlakoznak.
+- **Recruit** (T): new units join the army stationed in your capital.
 
-  | Egység | Mennyiség | Ár |
+  | Unit | Amount | Price |
   |---|---|---|
-  | Gyalogság | +3 | 8 arany |
-  | Lovasság | +2 | 10 arany |
-  | Tüzérség | +1 | 12 arany |
+  | Infantry | +3 | 8 gold |
+  | Cavalry | +2 | 10 gold |
+  | Artillery | +1 | 12 gold |
 
-- Egy sereg legfeljebb **16 gyalogost, 8 lovast és 4 ágyút** foglalhat magában.
-- Minden 4. körben **önkéntesek** érkeznek mindkét fővárosba (+2 gyalogos).
+- An army can hold at most **16 infantry, 8 cavalry and 4 cannon**.
+- Every 4th turn **volunteers** arrive in both capitals (+2 infantry).
 
-### Csaták
-Amikor két sereg összecsap, két lehetőséged van:
+### Battles
+When two armies clash, you have two options:
 
-- **Csatába! / Védekezés!**: te irányítod a csatát valós időben.
-- **Gyors döntés**: a gép azonnal eldönti az eredményt. A párbeszédablak előre megmutatja a becsült győzelmi esélyt.
+- **To battle! / Defend!**: you command the battle in real time.
+- **Quick resolve**: the computer decides the outcome immediately. The dialog shows the estimated odds of winning in advance.
 
-Az egységtípusok:
+The unit types:
 
-| Egység | Erősség | Gyengeség |
+| Unit | Strength | Weakness |
 |---|---|---|
-| **Gyalogság** | Messziről tüzel, a sereg gerince | Lassú újratöltés, lassú mozgás |
-| **Lovasság** | Gyors, közelharcban nagyon erős, ágyúk ellen ideális | Tűz alatt sebezhető |
-| **Tüzérség** | Nagy hatótáv, a gránát több egységet is sebez | Túl közelre nem tud lőni, lassú, közelharcban gyenge |
+| **Infantry** | Fires from a distance, the backbone of the army | Slow reload, slow movement |
+| **Cavalry** | Fast, very strong in melee, ideal against cannon | Vulnerable under fire |
+| **Artillery** | Long range, shells wound several units at once | Cannot fire at very close range, slow, weak in melee |
 
-- A fák mögött álló egységeket nehezebb eltalálni. Mocsárban és télen lassabb a mozgás.
-- **Visszavonulás** (R, kétszer megnyomva): elhagyod a csatateret, de a sereged kb. 30%-a odavész, és a csata vereségnek számít.
-- Ha a védő veszít, egy szomszédos saját tartományba vonul vissza. Ha be van kerítve, megadja magát.
+- Units standing behind trees are harder to hit. Movement is slower in swamps and in winter.
+- **Retreat** (R, then confirm): you leave the battlefield, but about 30% of your army is lost and the battle counts as a defeat.
+- If the defender loses, they retreat to a neighbouring province of their own. If surrounded, they surrender.
 
-### Szekérüldözés
-Ha **ellenséges vasútállomást** foglalsz el, egy ellátmányszekér menekül el onnan. Ha üldözőbe veszed, **35 másodperced** van utolérni, mielőtt eléri a hegyeket. Ha elkapod, **14–22 arany** zsákmányt kapsz.
+### Wagon chase
+If you capture an **enemy railway station**, a supply wagon flees from it. If you give chase, you have **35 seconds** to catch it before it reaches the hills. If you catch it, you win **14–22 gold** in loot.
 
-- Vágta nélkül lassabb vagy a szekérnél, de a vágta fogyasztja a ló erejét. Vágtázz szakaszosan, és hagyd visszatöltődni az erőt.
-- Ugord át az akadályokat (kerítés, szikla, farönk és a szekérről lehulló hordók). Ha nekiütközöl, a ló megbotlik, és sokat lassul.
+- Without galloping you are slower than the wagon, but galloping uses the horse's stamina. Gallop in bursts and let the stamina recover.
+- Jump over the obstacles (fences, rocks, logs and the barrels falling off the wagon). If you hit one, the horse stumbles and slows down a lot.
 
-### Nehézség
+### Difficulty
 
-| Fokozat | Hatás |
+| Level | Effect |
 |---|---|
-| Könnyű | Az ellenfél 20%-kal kevesebb aranyat kap |
-| Normál | Kiegyenlített hadjárat |
-| Nehéz | Az ellenfél 35%-kal több aranyat kap |
+| Easy | The enemy receives 20% less gold |
+| Normal | A balanced campaign |
+| Hard | The enemy receives 35% more gold |
 
 ---
 
-## Irányítás
+## Controls
 
-### Általános
+### General
 
-| Billentyű | Funkció |
+| Key | Function |
 |---|---|
-| F1 | Súgó (a játékban elérhető összes gyorsbillentyű) |
-| F11 | Teljes képernyő be/ki |
-| M | Zene be/ki |
-| Esc | Menü / vissza |
+| F1 | Help (all the shortcuts available in the game) |
+| F11 | Fullscreen on/off |
+| M | Music on/off |
+| Esc | Menu / back |
 
-### Hadjárati térkép
+### Campaign map
 
-| Billentyű / egér | Funkció |
+| Key / mouse | Function |
 |---|---|
-| Bal klikk | Sereg kijelölése |
-| Jobb klikk vagy húzás | Mozgás a kiemelt szomszédos tartományba |
-| Tab | Következő mozgásra kész sereg |
-| T | Toborzás |
-| Enter | Kör vége |
-| Görgő, + / − | Nagyítás a kurzor felé |
-| WASD / nyilak, jobb vagy középső húzás | Kamera mozgatása |
-| Home | Teljes térkép |
-| F5 | Mentés |
+| Left click | Select an army |
+| Right click or drag | Move to a highlighted neighbouring province |
+| Tab | Next army ready to move |
+| T | Recruit |
+| Enter | End turn |
+| Wheel, + / − | Zoom towards the cursor |
+| WASD / arrows, right or middle drag | Move the camera |
+| Home | Full map |
+| F5 | Save |
 
-### Csata
+### Battle
 
-| Billentyű / egér | Funkció |
+| Key / mouse | Function |
 |---|---|
-| Bal klikk / bal húzás | Kijelölés / keretes kijelölés |
-| Dupla klikk, Ctrl+klikk | Az összes azonos típusú egység kijelölése |
-| 1 / 2 / 3 · 4 | Gyalogság / lovasság / tüzérség · mind |
-| Jobb klikk | Mozgás, illetve támadás, ha ellenséges egységre kattintasz |
-| A, majd klikk (vagy Shift + jobb klikk) | Támadó mozgás: menet a célpontig, útközben harcolva |
-| Nyilak | A kijelölt egységek közvetlen irányítása |
-| Szóköz | Roham: a kijelöltek a legközelebbi ellenségre támadnak |
-| H | Állj: megállnak, és helyben tüzelnek |
-| Ctrl + 5–9 · 5–9 | Csoport mentése · előhívása |
-| P · F · R | Szünet · sebesség (1× / 2×) · visszavonulás |
-| Jobb húzás, minitérkép | Kamera |
+| Left click / left drag | Select / box select |
+| Double click, Ctrl+click | Select all units of the same type |
+| 1 / 2 / 3 · 4 | Infantry / cavalry / artillery · all |
+| Right click | Move, or attack if you click an enemy unit |
+| A, then click (or Shift + right click) | Attack move: march to the target, fighting along the way |
+| Arrows | Direct control of the selected units |
+| Space | Charge: the selected units attack the nearest enemy |
+| H | Hold: they stop and fire from where they stand |
+| Ctrl + 5–9 · 5–9 | Save group · recall group |
+| P · F · R | Pause · speed (1× / 2×) · retreat |
+| Right drag, minimap | Camera |
 
-A csata elején a játék minden saját egységet kijelöl.
+At the start of a battle the game selects all of your units.
 
-### Szekérüldözés
+### Wagon chase
 
-| Billentyű / egér | Funkció |
+| Key / mouse | Function |
 |---|---|
-| Jobbra nyíl / D / jobb egérgomb (nyomva tartva) | Vágta (fogyasztja a ló erejét) |
-| Szóköz / Fel nyíl / W / bal egérgomb | Ugrás. Földet érés előtt megnyomva előjegyezhető. |
-| Esc | Feladás |
+| Right arrow / D / right mouse button (held) | Gallop (uses the horse's stamina) |
+| Space / Up arrow / W / left mouse button | Jump. Can be queued by pressing it just before landing. |
+| Esc | Give up |
 
 ---
 
-## Mentés és beállítások
+## Saving and settings
 
-- A hadjárat **minden kör elején automatikusan mentődik**, és a menüből vagy az **F5** billentyűvel kézzel is menthetsz. A kezdőképernyőn ilyenkor megjelenik a **Folytatás** gomb. A hadjárat végén a mentés törlődik.
-- A **Beállítások** menüben állítható a zene és az effektek hangereje, a teljes képernyős mód, a kamera mozgatása a képernyő szélén, és a billentyűtippek megjelenítése.
+- The campaign is **saved automatically at the start of every turn**, and you can also save manually from the menu or with **F5**. The **Continue** button then appears on the title screen. The save is deleted when the campaign ends.
+- In the **Settings** menu you can adjust the music and effects volume, fullscreen mode, camera movement at the screen edges, and whether key hints are shown.
 
-A fájlok a játék mellé kerülnek:
+The files are placed next to the game:
 
-| Fájl | Tartalom |
+| File | Contents |
 |---|---|
-| `North_and_South_save.json` | Hadjárat-mentés |
-| `North_and_South_settings.json` | Beállítások |
+| `North_and_South_save.json` | Campaign save |
+| `North_and_South_settings.json` | Settings |
 
 ---
 
-## Technikai háttér
+## Technical background
 
-- **Nyelv és könyvtár:** Python, [pygame-ce](https://pyga.me/). Más függőség nincs, numpy sem kell.
-- **Procedurális grafika:** minden kép kódból rajzolódik:
-  - a térkép tartományai zajjal torzított Voronoi-cellák;
-  - a figurák négyszeres élsimítással rajzolt vektoros sprite-ok;
-  - a szekérüldözés szereplői pixelgrafikásak;
-  - a tájképek többrétegű, ismétlődő (parallax) hátterek.
-- **Procedurális hang:** az effekteket és a zenét saját, hullámtáblás szintetizátor állítja elő indításkor:
-  - a zene sípból, kornettből, tubából, kürtökből, pergő- és nagydobból, cintányérból és teremvisszhangból áll;
-  - a puska-, ágyú- és kardhangok szűrt zajból és rezonanciákból készülnek, visszhanggal.
-- **Felépítés rétegekben**, egyetlen fájlon belül:
-  1. **Játékmotor:** hadjárat, csatalogika, mesterséges intelligencia, szekérüldözés (320×200-as logikai felbontás).
-  2. **Modern kezelőfelület:** kamera, panelek, párbeszédablakok, mentés, beállítások, modern csatairányítás.
-  3. **HD réteg:** nagy felbontású térkép és figurák, kezdő- és záróképernyő, korabeli hangzás, HD szekérüldözés.
+- **Language and library:** Python, [pygame-ce](https://pyga.me/). There are no other dependencies, not even numpy.
+- **Procedural graphics:** every image is drawn from code:
+  - the provinces on the map are Voronoi cells distorted with noise;
+  - the figures are vector sprites drawn with supersampled anti-aliasing;
+  - the characters of the wagon chase are pixel art;
+  - the landscapes are multi-layered, repeating (parallax) backgrounds.
+- **Procedural sound:** the effects and the music are produced at startup by a custom wavetable synthesizer:
+  - the music consists of fife, cornet, tuba, horns, snare and bass drum, cymbals and hall reverb;
+  - the musket, cannon and sword sounds are made from filtered noise and resonances, with echo.
+- **Layered structure** within a single file:
+  1. **Game engine:** campaign, battle logic, artificial intelligence, wagon chase (320×200 logical resolution).
+  2. **Modern interface:** camera, panels, dialogs, saving, settings, modern battle controls.
+  3. **HD layer:** high-resolution map and figures, title and end screens, period sound, HD wagon chase.
 
-  A felsőbb rétegek öröklődéssel bővítik az alsóbbakat, és a fájl végén „bekötik” magukat a motorba.
+  The upper layers extend the lower ones through inheritance, and "plug" themselves into the engine at the end of the file.
 
 ---
 
-## A projekt felépítése
+## Project structure
 
 ```
 North & South/
-├── North_and_South.py        # a teljes játék (egyetlen fájl)
-├── North_and_South.ico       # ikon a Windowsos és a macOS-es buildhez
-├── North_and_South.spec      # PyInstaller build-beállítások
-├── build.txt                 # a build parancsai
-├── requirements.txt          # Python-függőség (pygame-ce)
-├── screenshots/              # képernyőképek a README-hez
+├── North_and_South.py        # the complete game (single file)
+├── North_and_South.ico       # icon for the Windows and macOS builds
+├── North_and_South.spec      # PyInstaller build settings
+├── build.txt                 # the build commands
+├── requirements.txt          # Python dependency (pygame-ce)
+├── screenshots/              # screenshots for the README
 │   ├── North_and_South_screenshot_001.png
 │   ├── North_and_South_screenshot_002.png
 │   ├── North_and_South_screenshot_003.png
@@ -284,6 +284,6 @@ North & South/
 
 ---
 
-## Jogi megjegyzés
+## Legal notice
 
-Ez egy **nem hivatalos, rajongói projekt**, amelyet az 1989-es *North & South* című játék ihletett. **Nem áll kapcsolatban** az eredeti játék készítőivel, kiadóival vagy jogtulajdonosaival. A játék a saját, kitalált világát használja (frakciók, tartományok, térkép), és minden grafikája, hangja és zenéje eredeti, kódból generált tartalom. Az eredeti játék semmilyen anyagát nem tartalmazza.
+This is an **unofficial fan project** inspired by the 1989 game *North & South*. It is **not affiliated** with the creators, publishers or rights holders of the original game. The game uses its own fictional world (factions, provinces, map), and all of its graphics, sounds and music are original, code-generated content. It contains no material from the original game.

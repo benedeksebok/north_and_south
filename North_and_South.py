@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-North_and_South: HATÁRHÁBORÚ — EGYFÁJLOS (HD) KIADÁS
+North_and_South: BORDER WAR — SINGLE-FILE (HD) EDITION
 
-Eredeti stratégiai / akciójáték a 16 bites klasszikusok szellemében, egyetlen fájlban.
-Tartalma: a játékmotor (North_and_South.py), a modern kezelőfelület
-(North_and_South_modern.py) és a nagy felbontású grafika (North_and_South_hd.py).
+An original strategy / action game in the spirit of the 16-bit classics, in a single file.
+Contents: the game engine (North_and_South.py), the modern interface
+(North_and_South_modern.py) and the high-resolution graphics (North_and_South_hd.py).
 
- - körökre osztott hadjárat egy kitalált határvidéken (16 tartomány, vasút, arany)
- - valós idejű csaták: gyalogság, lovasság, tüzérség; szekérüldözés minijáték
- - modern UI: zoom, húzással mozgatás, győzelmi esély, toborzás-kártyák, mentés
- - HD térkép és élsimított figurák; minden grafika, hang és zene kódból generált
+ - turn-based campaign on a fictional frontier (16 provinces, railway, gold)
+ - real-time battles: infantry, cavalry, artillery; wagon chase mini-game
+ - modern UI: zoom, drag to move, odds of winning, recruitment cards, saving
+ - HD map and anti-aliased figures; all graphics, sound and music generated from code
 
-Futtatás (más fájl nem kell):
+Running (no other file needed):
     pip install pygame-ce
     python North_and_South.py
 """
@@ -29,12 +29,12 @@ import pygame
 
 
 # ##############################################################################
-# 1. RÉSZ — JÁTÉKMOTOR (eredeti kiadás)
+# PART 1 — GAME ENGINE (original edition)
 # ##############################################################################
 
 W, H = 320, 200
 MAP_H = 168
-TITLE = "North & South: Határháború"
+TITLE = "North & South: Border War"
 
 WHITE = (255, 255, 255)
 BLACK = (0, 0, 0)
@@ -49,41 +49,41 @@ STEEL = (196, 202, 210)
 HORSE = (124, 78, 42)
 HORSED = (78, 46, 24)
 
-MONTHS = ["január", "február", "március", "április", "május", "június", "július",
-          "augusztus", "szeptember", "október", "november", "december"]
+MONTHS = ["January", "February", "March", "April", "May", "June", "July",
+          "August", "September", "October", "November", "December"]
 
 FACTIONS = [
-    dict(name="Kék Szövetség", short="KÉK", hat=(26, 34, 96), coat=(50, 80, 186), coatd=(30, 50, 124),
+    dict(name="Blue Alliance", short="BLUE", hat=(26, 34, 96), coat=(50, 80, 186), coatd=(30, 50, 124),
          pants=(120, 150, 210), trim=(232, 200, 90), land=((112, 160, 104), (100, 148, 124)),
          ui=(90, 130, 230)),
-    dict(name="Szürke Liga", short="SZÜRKE", hat=(92, 92, 98), coat=(152, 152, 158), coatd=(106, 106, 114),
+    dict(name="Grey League", short="GREY", hat=(92, 92, 98), coat=(152, 152, 158), coatd=(106, 106, 114),
          pants=(186, 172, 128), trim=(206, 62, 50), land=((184, 170, 112), (168, 154, 104)),
          ui=(180, 180, 186)),
 ]
 
-# név, x, y, kezdő tulajdonos, vasútállomás, főváros, terep
+# name, x, y, initial owner, railway station, capital, terrain
 PROVS = [
-    ("Fagyvár", 58, 24, 0, False, True, "plain"),
-    ("Ezüstfok", 128, 20, 0, True, False, "plain"),
-    ("Hollókő", 196, 24, 0, False, False, "hills"),
-    ("Szélmalom", 252, 34, 0, False, False, "plain"),
-    ("Fenyőhát", 26, 62, 0, False, False, "forest"),
-    ("Ólomdomb", 92, 62, 0, True, False, "hills"),
-    ("Vasmező", 158, 60, 0, True, False, "plain"),
-    ("Ködpart", 222, 68, 0, False, False, "forest"),
-    ("Napvölgy", 36, 106, 1, False, False, "plain"),
-    ("Gyapotmező", 102, 108, 1, True, False, "plain"),
-    ("Rézhegy", 166, 104, 1, True, False, "hills"),
-    ("Sólápa", 232, 108, 1, False, False, "swamp"),
-    ("Mocsárfalva", 28, 146, 1, False, False, "swamp"),
-    ("Délkikötő", 92, 146, 1, True, False, "plain"),
-    ("Kőbánya", 152, 144, 1, False, False, "hills"),
-    ("Porvár", 210, 142, 1, False, True, "plain"),
+    ("Frosthold", 58, 24, 0, False, True, "plain"),
+    ("Silver Cape", 128, 20, 0, True, False, "plain"),
+    ("Ravenstone", 196, 24, 0, False, False, "hills"),
+    ("Windmill", 252, 34, 0, False, False, "plain"),
+    ("Pine Ridge", 26, 62, 0, False, False, "forest"),
+    ("Lead Hill", 92, 62, 0, True, False, "hills"),
+    ("Ironfield", 158, 60, 0, True, False, "plain"),
+    ("Mistshore", 222, 68, 0, False, False, "forest"),
+    ("Sun Valley", 36, 106, 1, False, False, "plain"),
+    ("Cottonfield", 102, 108, 1, True, False, "plain"),
+    ("Copper Hill", 166, 104, 1, True, False, "hills"),
+    ("Salt Marsh", 232, 108, 1, False, False, "swamp"),
+    ("Marshville", 28, 146, 1, False, False, "swamp"),
+    ("Southport", 92, 146, 1, True, False, "plain"),
+    ("Stone Quarry", 152, 144, 1, False, False, "hills"),
+    ("Dusthold", 210, 142, 1, False, True, "plain"),
 ]
 RAILS = [(0, 1), (1, 6), (6, 10), (10, 15), (5, 6), (5, 9), (9, 13), (9, 10)]
 
-CAPS = (16, 8, 4)                      # gyalogos, lovas, ágyú / sereg
-RECRUIT = [("Gyalogság", 0, 3, 8), ("Lovasság", 1, 2, 10), ("Tüzérség", 2, 1, 12)]
+CAPS = (16, 8, 4)                      # infantry, cavalry, cannon / army
+RECRUIT = [("Infantry", 0, 3, 8), ("Cavalry", 1, 2, 10), ("Artillery", 2, 1, 12)]
 UNIT_VALUE = (1.0, 1.6, 2.6)
 
 
@@ -103,7 +103,7 @@ def shade(c, d):
     return (clamp(c[0] + d, 0, 255), clamp(c[1] + d, 0, 255), clamp(c[2] + d, 0, 255))
 
 
-# ---------------------------------------------------------------- zaj
+# ---------------------------------------------------------------- noise
 def _h(ix, iy, seed):
     n = (ix * 374761393 + iy * 668265263 + seed * 1442695041) & 0xFFFFFFFF
     n = ((n ^ (n >> 13)) * 1274126177) & 0xFFFFFFFF
@@ -119,12 +119,12 @@ def vnoise(x, y, seed=0):
     return lerp(lerp(a, b, sx), lerp(c, d, sx), sy)
 
 
-# ---------------------------------------------------------------- szöveg / UI
+# ---------------------------------------------------------------- text / UI
 def opaque_surface(size):
-    """Átlátszatlan, alfa-csatorna nélküli (XRGB) felület, a kijelző formátumától függetlenül.
+    """Opaque surface without an alpha channel (XRGB), regardless of the display format.
 
-    A sima pygame.Surface(size) az ablak pixelformátumát örökli. macOS-en ez ARGB, ezért az áttetsző
-    képek rárajzolása után a felület alfája 0 lenne, és a kész kép láthatatlanná válna."""
+    A plain pygame.Surface(size) inherits the window's pixel format. On macOS this is ARGB, so after
+    drawing translucent images onto it the surface's alpha would be 0 and the finished image invisible."""
     return pygame.Surface(size, 0, 32, (0xFF0000, 0xFF00, 0xFF, 0))
 
 
@@ -158,7 +158,7 @@ def outlined_title(surf, s, cx, y, size, top, bottom):
     grad = pygame.Surface((w, h), pygame.SRCALPHA)
     for yy in range(h):
         t = yy / max(1, h - 1)
-        t = round(t * 5) / 5  # sávos, "copper" jellegű színátmenet
+        t = round(t * 5) / 5  # banded, "copper"-style gradient
         grad.fill(lerpc(top, bottom, t) + (255,), (0, yy, w, 1))
     grad.blit(white, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
     dark = f.render(s, False, (20, 12, 8))
@@ -245,7 +245,7 @@ class Dialog:
             self.buttons.append(Button(r, label, cb, 14))
 
     def handle(self, e):
-        """(True, cb) ha a párbeszéd bezárandó."""
+        """(True, cb) if the dialog should be closed."""
         if e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
             for b in self.buttons:
                 if b.rect.collidepoint(e.pos) and b.enabled():
@@ -273,7 +273,7 @@ class Dialog:
             b.draw(surf, mouse)
 
 
-# ---------------------------------------------------------------- hang
+# ---------------------------------------------------------------- sound
 class Audio:
     def __init__(self):
         self.ok = False
@@ -442,7 +442,7 @@ class Audio:
             self.music_ch = None
 
 
-# ---------------------------------------------------------------- sprite-ok
+# ---------------------------------------------------------------- sprites
 SOLDIER_BODY = [
     "....hhh.....",
     "....hhhh....",
@@ -626,7 +626,7 @@ class Sprites:
         self.hud_flags = [make_flag(0, 14, 9), make_flag(1, 14, 9)]
 
 
-# ---------------------------------------------------------------- világtérkép
+# ---------------------------------------------------------------- world map
 class World:
     def __init__(self, seed=1861):
         n = len(PROVS)
@@ -656,7 +656,7 @@ class World:
                 srow[x] = 1 if v > 0.66 else (-1 if v < 0.3 else 0)
                 self.pix[best].append((x, y))
         self.ids, self.shd = ids, shd
-        # szomszédság, határok
+        # adjacency, borders
         kind = [[0] * W for _ in range(MAP_H)]
         adjc = {}
         self.border = [[] for _ in range(n)]
@@ -685,7 +685,7 @@ class World:
             if c >= 8:
                 self.adj[a].add(b)
                 self.adj[b].add(a)
-        # folyók
+        # rivers
         self.rivers = []
         main = []
         for x in range(0, W):
@@ -710,7 +710,7 @@ class World:
             if ids[y][int(x)] < 0:
                 break
         self.rivers.append(south)
-        # tereptárgyak
+        # terrain objects
         rnd = random.Random(seed + 77)
         self.decor = []
         for i, p in enumerate(PROVS):
@@ -836,7 +836,7 @@ class World:
                 surf.set_at((int(x + uy), int(y - ux)), (100, 76, 50))
 
 
-# ---------------------------------------------------------------- hadjárat
+# ---------------------------------------------------------------- campaign
 class Army:
     def __init__(self, owner, prov, inf, cav, art):
         self.owner, self.prov = owner, prov
@@ -914,12 +914,12 @@ class MapScene:
         self.t = 0.0
         self.finished = False
         self.snow = [[random.uniform(0, W), random.uniform(0, MAP_H), random.uniform(8, 20)] for _ in range(70)]
-        self.buttons = [Button((206, 173, 54, 22), "Toborzás", self.open_recruit, 14, lambda: self.can_act()),
-                        Button((263, 173, 54, 22), "Kör vége", self.end_turn, 14, lambda: self.can_act())]
-        self.msg(f"{FACTIONS[player]['name']}: foglald el {PROVS[self.capital[self.ai]][0]} várát!")
+        self.buttons = [Button((206, 173, 54, 22), "Recruit", self.open_recruit, 14, lambda: self.can_act()),
+                        Button((263, 173, 54, 22), "End turn", self.end_turn, 14, lambda: self.can_act())]
+        self.msg(f"{FACTIONS[player]['name']}: capture the fort of {PROVS[self.capital[self.ai]][0]}!")
         game.audio.play_music()
 
-    # --- segédek
+    # --- helpers
     def msg(self, s):
         self.msgs.append([s, 4.5])
         self.msgs = self.msgs[-3:]
@@ -968,7 +968,7 @@ class MapScene:
         if src.total() == 0 and src in self.armies:
             self.armies.remove(src)
 
-    # --- toborzás
+    # --- recruitment
     def recruit(self, side, k):
         name, idx, amount, cost = RECRUIT[k]
         if self.gold[side] < cost:
@@ -995,21 +995,21 @@ class MapScene:
             def f():
                 if self.recruit(self.player, k):
                     self.game.audio.play("coin")
-                    self.msg(f"Új {RECRUIT[k][0].lower()} érkezett {cap} várába.")
+                    self.msg(f"New {RECRUIT[k][0].lower()} arrived at the fort of {cap}.")
                 else:
-                    self.msg("Nincs elég arany, vagy a sereg betelt.")
+                    self.msg("Not enough gold, or the army is full.")
                 self.open_recruit()
             return f
 
-        self.dialog = Dialog("TOBORZÁS", [f"Kincstár: {g} arany   (főváros: {cap})",
-                                          "Gyalogság +3 = 8 arany",
-                                          "Lovasság +2 = 10 arany",
-                                          "Tüzérség +1 = 12 arany"],
-                             [("Gyalog", buy(0)), ("Lovas", buy(1)), ("Ágyú", buy(2)), ("Kész", None)], 250)
+        self.dialog = Dialog("RECRUITMENT", [f"Treasury: {g} gold   (capital: {cap})",
+                                          "Infantry +3 = 8 gold",
+                                          "Cavalry +2 = 10 gold",
+                                          "Artillery +1 = 12 gold"],
+                             [("Infantry", buy(0)), ("Cavalry", buy(1)), ("Cannon", buy(2)), ("Done", None)], 250)
         for b, (_, _, _, cost) in zip(self.dialog.buttons, RECRUIT):
             b.enabled = (lambda c=cost: self.gold[self.player] >= c)
 
-    # --- mozgás
+    # --- movement
     def order_move(self, army, target):
         army.moved = True
         self.sel = None
@@ -1026,15 +1026,15 @@ class MapScene:
         name = PROVS[target][0]
         if enemy:
             if army.owner == self.player:
-                title, line = "CSATA!", f"Sereged rátör az ellenségre: {name}"
+                title, line = "BATTLE!", f"Your army attacks the enemy: {name}"
             else:
-                title, line = "TÁMADÁS!", f"A {FACTIONS[army.owner]['name']} lecsap: {name}"
+                title, line = "ATTACK!", f"The {FACTIONS[army.owner]['name']} strikes: {name}"
             pc = army.c if army.owner == self.player else enemy.c
             ac = enemy.c if army.owner == self.player else army.c
-            self.dialog = Dialog(title, [line, f"Te: {pc[0]} gyalog, {pc[1]} lovas, {pc[2]} ágyú",
-                                         f"Ellen: {ac[0]} gyalog, {ac[1]} lovas, {ac[2]} ágyú"],
-                                 [("Csatába!", lambda: self.start_battle(army, enemy, origin, target, True)),
-                                  ("Gyors döntés", lambda: self.start_battle(army, enemy, origin, target, False))],
+            self.dialog = Dialog(title, [line, f"You: {pc[0]} infantry, {pc[1]} cavalry, {pc[2]} cannon",
+                                         f"Enemy: {ac[0]} infantry, {ac[1]} cavalry, {ac[2]} cannon"],
+                                 [("To battle!", lambda: self.start_battle(army, enemy, origin, target, True)),
+                                  ("Quick resolve", lambda: self.start_battle(army, enemy, origin, target, False))],
                                  240)
             self.game.audio.play("bugle")
             return
@@ -1049,23 +1049,23 @@ class MapScene:
     def capture(self, prov, owner):
         self.owners[prov] = owner
         self.dirty = True
-        self.msg(f"{FACTIONS[owner]['short']} elfoglalta: {PROVS[prov][0]}")
+        self.msg(f"{FACTIONS[owner]['short']} captured: {PROVS[prov][0]}")
         if self.check_end():
             return
         if owner == self.player and PROVS[prov][4]:
-            self.dialog = Dialog("SZEKÉRÜLDÖZÉS", [f"{PROVS[prov][0]} állomásáról egy", "ellátmányszekér menekül!",
-                                                   "Elkapod, mielőtt elér a hegyekbe?"],
-                                 [("Utána!", self.start_chase), ("Hagyjuk", None)], 220)
+            self.dialog = Dialog("WAGON CHASE", [f"{PROVS[prov][0]}: a supply wagon is fleeing", "from the station!",
+                                                   "Can you catch it before the hills?"],
+                                 [("Give chase!", self.start_chase), ("Let it go", None)], 220)
 
     def start_chase(self):
         def done(gold):
             self.game.set_scene(self)
             if gold > 0:
                 self.gold[self.player] += gold
-                self.msg(f"Zsákmány: +{gold} arany!")
+                self.msg(f"Loot: +{gold} gold!")
                 self.game.audio.play("coin")
             else:
-                self.msg("A szekér elmenekült...")
+                self.msg("The wagon got away...")
         self.game.audio.stop_music()
         self.game.set_scene(ChaseScene(self.game, self.player, self.ai, done))
 
@@ -1082,7 +1082,7 @@ class MapScene:
             return True
         return False
 
-    # --- csata
+    # --- battle
     def start_battle(self, att, dfn, origin, target, interactive):
         pa = att if att.owner == self.player else dfn
         aa = dfn if pa is att else att
@@ -1112,7 +1112,7 @@ class MapScene:
             if a.total() == 0 and a in self.armies:
                 self.armies.remove(a)
         if att_won:
-            self.msg(f"Győzelem {name} mellett: {FACTIONS[att.owner]['short']}!")
+            self.msg(f"Victory at {name}: {FACTIONS[att.owner]['short']}!")
             if dfn in self.armies:
                 opts = [n for n in self.world.adj[target]
                         if self.owners[n] == dfn.owner and not self.army_in(n, att.owner)]
@@ -1125,25 +1125,25 @@ class MapScene:
                             self.armies.remove(dfn)
                     else:
                         dfn.prov = dest
-                    self.msg(f"A vesztes sereg {PROVS[dest][0]} felé vonult vissza.")
+                    self.msg(f"The defeated army retreated to {PROVS[dest][0]}.")
                 else:
                     self.armies.remove(dfn)
-                    self.msg("A bekerített sereg megadta magát!")
+                    self.msg("The surrounded army has surrendered!")
             if att in self.armies:
                 att.prov = target
                 if self.owners[target] != att.owner:
                     self.capture(target, att.owner)
         else:
-            self.msg(f"{name} védői kitartottak! ({FACTIONS[dfn.owner]['short']})")
+            self.msg(f"{name}: the defenders held out! ({FACTIONS[dfn.owner]['short']})")
         self.dirty = True
 
-    # --- körök
+    # --- turns
     def end_turn(self):
         if not self.can_act():
             return
         self.phase = "ai"
         self.sel = None
-        self.msg(f"{FACTIONS[self.ai]['name']} lép...")
+        self.msg(f"{FACTIONS[self.ai]['name']} is moving...")
         self.ai_gen = self.ai_turn()
 
     def ai_turn(self):
@@ -1247,14 +1247,14 @@ class MapScene:
                     a = Army(side, cap, 0, 0, 0)
                     self.armies.append(a)
                 a.c[0] = min(CAPS[0], a.c[0] + 2)
-            self.msg("Önkéntesek érkeztek mindkét fővárosba (+2 gyalog).")
+            self.msg("Volunteers have arrived in both capitals (+2 infantry).")
         for a in self.armies:
             a.moved = False
         self.phase = "player"
         self.dirty = True
-        self.msg(f"{self.year}. {MONTHS[self.month]} — +{self.side_income(self.player)} arany. Te lépsz!")
+        self.msg(f"{MONTHS[self.month]} {self.year} — +{self.side_income(self.player)} gold. Your move!")
 
-    # --- események
+    # --- events
     def handle(self, e):
         if e.type == pygame.MOUSEMOTION:
             self.mouse = e.pos
@@ -1271,8 +1271,8 @@ class MapScene:
                 if self.sel:
                     self.sel = None
                 else:
-                    self.dialog = Dialog("SZÜNET", ["Kilépsz a főmenübe?", "(a hadjárat elvész)"],
-                                         [("Folytatás", None), ("Főmenü", lambda: self.game.set_scene(TitleScene(self.game)))])
+                    self.dialog = Dialog("PAUSED", ["Quit to the main menu?", "(the campaign will be lost)"],
+                                         [("Continue", None), ("Main menu", lambda: self.game.set_scene(TitleScene(self.game)))])
             elif e.key in (pygame.K_RETURN, pygame.K_e, pygame.K_KP_ENTER):
                 self.end_turn()
             elif e.key == pygame.K_t:
@@ -1298,7 +1298,7 @@ class MapScene:
             a = self.army_at_point(e.pos)
             if a and a.owner == self.player and a is not self.sel:
                 if a.moved:
-                    self.msg("Ez a sereg már lépett ebben a hónapban.")
+                    self.msg("This army has already moved this month.")
                 else:
                     self.sel = a
                     self.game.audio.play("click", 0.5)
@@ -1339,7 +1339,7 @@ class MapScene:
                     s[1] = -2
                     s[0] = random.uniform(0, W)
 
-    # --- rajz
+    # --- drawing
     def draw(self, surf):
         if self.dirty or self.mapsurf is None:
             self.mapsurf = self.world.render(self.owners, self.winter())
@@ -1357,7 +1357,7 @@ class MapScene:
             cap = self.capital[s]
             x, y = PROVS[cap][1], PROVS[cap][2]
             wave_flag(surf, spr.flags[self.owners[cap]], x + 1, y - 13, t + s, 1.0)
-        # kijelölés
+        # selection
         mx, my = self.mouse
         hov = self.world.prov_at(self.mouse) if my < MAP_H else -1
         if self.sel:
@@ -1376,7 +1376,7 @@ class MapScene:
         elif hov >= 0:
             for x, y in self.world.border[hov]:
                 surf.set_at((x, y), (250, 240, 200))
-        # seregek
+        # armies
         for a in sorted(self.armies, key=lambda a: self.anchor(a.prov)[1]):
             if self.anim and self.anim["army"] is a:
                 continue
@@ -1393,7 +1393,7 @@ class MapScene:
             for s in self.snow:
                 surf.set_at((int(s[0]) % W, int(s[1])), (240, 244, 255))
         self.draw_hud(surf)
-        # üzenetek
+        # messages
         for i, (m, tl) in enumerate(self.msgs):
             bar = pygame.Surface((W, 11), pygame.SRCALPHA)
             bar.fill((0, 0, 0, int(150 * min(1, tl))))
@@ -1403,7 +1403,7 @@ class MapScene:
             self.draw_tooltip(surf, hov)
         if self.phase == "ai" and not self.dialog:
             dots = "." * (int(t * 3) % 4)
-            text(surf, f"Az ellenség gondolkodik{dots}", W // 2, MAP_H - 12, (255, 230, 180), 14, BLACK, "center")
+            text(surf, f"The enemy is thinking{dots}", W // 2, MAP_H - 12, (255, 230, 180), 14, BLACK, "center")
         if self.dialog:
             self.dialog.draw(surf, self.mouse)
 
@@ -1421,14 +1421,14 @@ class MapScene:
     def draw_tooltip(self, surf, p):
         pr = PROVS[p]
         lines = [(pr[0], GOLD), (FACTIONS[self.owners[p]]["name"], FACTIONS[self.owners[p]]["ui"]),
-                 (f"Jövedelem: +{self.income(p)}" + ("  vasút" if pr[4] else "") + ("  FŐVÁROS" if pr[5] else ""),
+                 (f"Income: +{self.income(p)}" + ("  railway" if pr[4] else "") + ("  CAPITAL" if pr[5] else ""),
                   (230, 230, 230)),
-                 ({"plain": "Terep: síkság", "hills": "Terep: dombvidék", "forest": "Terep: erdő",
-                   "swamp": "Terep: mocsár"}[pr[6]], (200, 200, 190))]
+                 ({"plain": "Terrain: plains", "hills": "Terrain: hills", "forest": "Terrain: forest",
+                   "swamp": "Terrain: swamp"}[pr[6]], (200, 200, 190))]
         for s in (0, 1):
             a = self.army_in(p, s)
             if a:
-                lines.append((f"{FACTIONS[s]['short']}: {a.c[0]} gy, {a.c[1]} lo, {a.c[2]} tü", FACTIONS[s]["ui"]))
+                lines.append((f"{FACTIONS[s]['short']}: {a.c[0]} inf, {a.c[1]} cav, {a.c[2]} art", FACTIONS[s]["ui"]))
         w = max(font(14).size(l)[0] for l, _ in lines) + 8
         h = len(lines) * 10 + 5
         x = self.mouse[0] + 8
@@ -1458,17 +1458,17 @@ class MapScene:
         pygame.draw.circle(surf, GOLD, (8, MAP_H + 23), 3)
         pygame.draw.circle(surf, (180, 140, 30), (8, MAP_H + 23), 3, 1)
         text(surf, f"{self.gold[self.player]}  (+{self.side_income(self.player)})", 14, MAP_H + 19, GOLD, 14)
-        text(surf, f"{self.year}. {MONTHS[self.month]}", 66, MAP_H + 5, (250, 236, 200), 16)
+        text(surf, f"{MONTHS[self.month]} {self.year}", 66, MAP_H + 5, (250, 236, 200), 16)
         mine = sum(1 for p in self.owners if p == self.player)
-        text(surf, f"Terület: {mine}/{len(PROVS)}", 66, MAP_H + 19, (220, 200, 170), 14)
+        text(surf, f"Land: {mine}/{len(PROVS)}", 66, MAP_H + 19, (220, 200, 170), 14)
         if self.sel:
             c = self.sel.c
-            text(surf, f"Gy {c[0]} Lo {c[1]} Tü {c[2]}", 132, MAP_H + 19, YELLOW, 14)
+            text(surf, f"I {c[0]} C {c[1]} A {c[2]}", 132, MAP_H + 19, YELLOW, 14)
         for b in self.buttons:
             b.draw(surf, self.mouse)
 
 
-# ---------------------------------------------------------------- csata
+# ---------------------------------------------------------------- battle
 UHP = {"inf": 3, "cav": 4, "art": 4}
 USPEED = {"inf": 12, "cav": 28, "art": 7}
 RANGE_INF = 86
@@ -1527,7 +1527,7 @@ class BattleScene:
         self.result = None
         game.audio.play("bugle")
 
-    # --- előkészítés
+    # --- setup
     def make_ground(self):
         g = opaque_surface((W, H))
         rnd = random.Random()
@@ -1548,7 +1548,7 @@ class BattleScene:
                     c = shade(c, -10)
                 pa[x, y] = c
         del pa
-        # út
+        # road
         road = (150, 120, 80) if not self.winter else (170, 160, 150)
         ry = rnd.randint(50, 150)
         for x in range(W):
@@ -1556,7 +1556,7 @@ class BattleScene:
             pygame.draw.line(g, road, (x, y - 3), (x, y + 3))
             if rnd.random() < 0.3:
                 g.set_at((x, int(y + rnd.randint(-2, 2))), shade(road, -25))
-        # pocsolyák / sziklák / virágok
+        # puddles / rocks / flowers
         if self.terrain == "swamp":
             for _ in range(7):
                 x, y = rnd.randint(80, 240), rnd.randint(30, 190)
@@ -1570,7 +1570,7 @@ class BattleScene:
         for _ in range(140):
             x, y = rnd.randrange(W), rnd.randrange(14, H)
             g.set_at((x, y), rnd.choice([(230, 220, 90), (240, 240, 240), (200, 80, 90), (60, 100, 40)]))
-        # kerítés
+        # fence
         fx, fy = rnd.randint(110, 190), rnd.randint(30, 160)
         for i in range(6):
             pygame.draw.line(g, (110, 80, 50), (fx + i * 6, fy), (fx + i * 6, fy + 6))
@@ -1607,7 +1607,7 @@ class BattleScene:
             y = 112 + (i - (art - 1) / 2) * 30
             self.units.append(Unit(side, "art", bx - d * 30, y))
 
-    # --- logika
+    # --- logic
     def alive(self, side):
         return [u for u in self.units if u.alive and u.side == side]
 
@@ -1728,7 +1728,7 @@ class BattleScene:
     def fire(self, u, tgt, d):
         if u.reload > 0:
             return
-        u.reload = random.uniform(3.4, 4.6)          # elöltöltős puska: lassú újratöltés
+        u.reload = random.uniform(3.4, 4.6)          # muzzle-loading musket: slow reload
         u.fire_t = 0.3
         p = 0.50 - 0.30 * (d / RANGE_INF)
         if any(abs(tgt.x - tx) < 12 and abs(tgt.y - ty) < 10 for tx, ty, _ in self.trees):
@@ -1854,7 +1854,7 @@ class BattleScene:
             for tx, ty, _ in self.trees:
                 dx, dy = a.x - tx, a.y - ty
                 if -5 < dx < 5 and -3 < dy < 3:
-                    # a törzs megkerülése: függőlegesen kilép a fa mellé, így tovább tud haladni
+                    # going around the trunk: steps out vertically beside the tree so it can keep moving
                     sy = 1 if (dy > 0 or (dy == 0 and id(a) % 2)) else -1
                     a.y = clamp(ty + sy * 3.1, 22, H - 2)
 
@@ -1970,7 +1970,7 @@ class BattleScene:
         pc, ac = self.result
         self.on_done(pc, ac, self.won, self.retreated)
 
-    # --- rajz
+    # --- drawing
     def sprite(self, u):
         spr = self.game.sprites
         f = self.fac[u.side]
@@ -2050,19 +2050,19 @@ class BattleScene:
                 surf.blit(spr.flags[self.fac[1]], (W - 10, 4))
                 text(surf, s, W - 13, 2, f["ui"], 14, BLACK, "right")
         nsel = sum(1 for u in self.alive(0) if u.sel)
-        mid = f"Kijelölve: {nsel}" if nsel else self.place
+        mid = f"Selected: {nsel}" if nsel else self.place
         text(surf, mid, W // 2, 2, (240, 220, 170), 14, BLACK, "center")
         if self.help > 0 and not self.over:
             bar = pygame.Surface((W, 23), pygame.SRCALPHA)
             bar.fill((0, 0, 0, 150))
             surf.blit(bar, (0, H - 23))
-            text(surf, "Bal egér: kijelölés (húzás)   Jobb egér: mozgás / támadás", W // 2, H - 22, (240, 240, 220), 14, BLACK, "center")
-            text(surf, "1-2-3: gyalog/lovas/ágyú  4: mind  Szóköz: roham  R: vissza  F1", W // 2, H - 11, (240, 240, 220), 14, BLACK, "center")
+            text(surf, "Left mouse: select (drag)   Right mouse: move / attack", W // 2, H - 22, (240, 240, 220), 14, BLACK, "center")
+            text(surf, "1-2-3: inf/cav/art  4: all  Space: charge  R: retreat  F1", W // 2, H - 11, (240, 240, 220), 14, BLACK, "center")
         if self.t < 2.2 and not self.over:
-            outlined_title(surf, "CSATA!", W // 2, 70, 40, (255, 240, 140), (210, 90, 40))
+            outlined_title(surf, "BATTLE!", W // 2, 70, 40, (255, 240, 140), (210, 90, 40))
             text(surf, self.place, W // 2, 102, WHITE, 18, BLACK, "center")
         if self.retreat_t > 0 and not self.over:
-            text(surf, "Visszavonulás? Nyomd meg újra az R-t!", W // 2, 30, (255, 150, 120), 16, BLACK, "center")
+            text(surf, "Retreat? Press R again!", W // 2, 30, (255, 150, 120), 16, BLACK, "center")
         if self.over:
             k = min(1.0, self.end_t * 2)
             box = pygame.Rect(0, 0, 220, 96)
@@ -2072,19 +2072,19 @@ class BattleScene:
             surf.blit(sh, (0, 0))
             bevel(surf, box, (110, 84, 56))
             if self.won:
-                outlined_title(surf, "GYŐZELEM!", W // 2, box.top + 6, 32, (255, 246, 160), (220, 140, 40))
+                outlined_title(surf, "VICTORY!", W // 2, box.top + 6, 32, (255, 246, 160), (220, 140, 40))
             else:
-                outlined_title(surf, "VISSZAVONULÁS" if self.retreated else "VERESÉG", W // 2, box.top + 6, 32,
+                outlined_title(surf, "RETREAT" if self.retreated else "DEFEAT", W // 2, box.top + 6, 32,
                                (230, 230, 240), (130, 130, 160))
             pc, ac = self.result
             p0, a0 = self.start
-            text(surf, f"Veszteségeid:  gy -{p0[0]-pc[0]}  lo -{p0[1]-pc[1]}  tü -{p0[2]-pc[2]}", W // 2, box.top + 38, WHITE, 14, BLACK, "center")
-            text(surf, f"Ellenség:  gy -{a0[0]-ac[0]}  lo -{a0[1]-ac[1]}  tü -{a0[2]-ac[2]}", W // 2, box.top + 50, WHITE, 14, BLACK, "center")
+            text(surf, f"Your losses:  inf -{p0[0]-pc[0]}  cav -{p0[1]-pc[1]}  art -{p0[2]-pc[2]}", W // 2, box.top + 38, WHITE, 14, BLACK, "center")
+            text(surf, f"Enemy:  inf -{a0[0]-ac[0]}  cav -{a0[1]-ac[1]}  art -{a0[2]-ac[2]}", W // 2, box.top + 50, WHITE, 14, BLACK, "center")
             if self.end_t > 1.2:
-                text(surf, "Kattints a folytatáshoz", W // 2, box.bottom - 16, YELLOW if int(self.t * 3) % 2 else GOLD, 14, BLACK, "center")
+                text(surf, "Click to continue", W // 2, box.bottom - 16, YELLOW if int(self.t * 3) % 2 else GOLD, 14, BLACK, "center")
 
 
-# ---------------------------------------------------------------- szekérüldözés
+# ---------------------------------------------------------------- wagon chase
 def make_wagon(fac, frame):
     f = FACTIONS[fac]
     s = pygame.Surface((40, 20), pygame.SRCALPHA)
@@ -2137,9 +2137,9 @@ def make_obstacle(kind):
 class ChaseScene:
     GROUND = 160
     RX = 70
-    JUMP_V, GRAVITY = 215.0, 400.0     # ugrás: kb. 1,07 s légi idő, 58 egység magas
-    HIT_X = (-8, 8)                    # a ló testének vízszintes ütközési sávja az RX-hez képest
-    CLEAR = 5                          # ennyivel az akadály teteje alatt is még átfér a pata
+    JUMP_V, GRAVITY = 215.0, 400.0     # jump: approx. 1.07 s air time, 58 units high
+    HIT_X = (-8, 8)                    # horizontal collision range of the horse's body relative to RX
+    CLEAR = 5                          # the hooves still clear the obstacle when this far below its top
 
     def __init__(self, game, pfac, efac, on_done):
         self.game, self.on_done = game, on_done
@@ -2167,12 +2167,12 @@ class ChaseScene:
                 self.vy = self.JUMP_V
                 self.game.audio.play("jump")
             elif self.state == "run":
-                self.jbuf = 0.18               # előjegyzett ugrás: földet éréskor indul
+                self.jbuf = 0.18               # buffered jump: starts on landing
             elif self.state == "end" and self.t > 1.5:
                 self.on_done(self.gold)
         if e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE and self.state != "end":
             self.state, self.t, self.gold = "end", 0, 0
-            self.result = "A szekér elmenekült..."
+            self.result = "The wagon got away..."
 
     def update(self, dt):
         self.t += dt
@@ -2212,7 +2212,7 @@ class ChaseScene:
         if self.drop <= 0:
             bx = self.wx - 6
             if any(abs(o[0] - bx) < 80 for o in self.obs):
-                self.drop = 0.4                # foglalt a hely: kicsit később ejti le a hordót
+                self.drop = 0.4                # spot taken: drops the barrel a little later
             else:
                 self.drop = random.uniform(4.5, 7.5)
                 self.obs.append([bx, "barrel", False])
@@ -2240,12 +2240,12 @@ class ChaseScene:
         if gap < 24:
             self.state, self.t = "end", 0.0
             self.gold = random.randint(14, 22)
-            self.result = f"Elkaptad! Zsákmány: {self.gold} arany"
+            self.result = f"You caught it! Loot: {self.gold} gold"
             self.game.audio.play("fanfare")
         elif self.t > 35 or gap > 330:
             self.state, self.t = "end", 0.0
             self.gold = 0
-            self.result = "A szekér elmenekült..."
+            self.result = "The wagon got away..."
             self.game.audio.play("defeat")
 
     def draw(self, surf):
@@ -2291,26 +2291,26 @@ class ChaseScene:
         surf.blit(img, (self.RX - 16 + sx, self.GROUND - 26 - int(self.py)))
         # HUD
         surf.fill((22, 20, 30), (0, 0, W, 14))
-        text(surf, "SZEKÉRÜLDÖZÉS", 4, 2, GOLD, 16)
-        text(surf, "Erő", 110, 3, WHITE, 14)
+        text(surf, "WAGON CHASE", 4, 2, GOLD, 16)
+        text(surf, "Pwr", 110, 3, WHITE, 14)
         pygame.draw.rect(surf, (60, 60, 60), (130, 4, 60, 6))
         pygame.draw.rect(surf, (90, 220, 90) if self.stam > 0.3 else (230, 90, 60), (130, 4, int(60 * self.stam), 6))
         left = max(0, 35 - self.t) if self.state == "run" else 35
-        text(surf, f"Idő: {int(left)}", 200, 2, WHITE, 16)
-        text(surf, f"Táv: {int(max(0, gap - 24))} m", W - 4, 2, WHITE, 16, BLACK, "right")
+        text(surf, f"Time: {int(left)}", 200, 2, WHITE, 16)
+        text(surf, f"Dist: {int(max(0, gap - 24))} m", W - 4, 2, WHITE, 16, BLACK, "right")
         if wxs >= W + 10:
             text(surf, ">>", W - 16, self.GROUND - 30, YELLOW, 18)
         if self.state == "intro":
-            outlined_title(surf, "UTÁNA!", W // 2, 50, 40, (255, 240, 140), (210, 90, 40))
-            text(surf, "Jobbra nyíl / D / jobb egér: vágta (fogy az erő)", W // 2, 88, WHITE, 14, BLACK, "center")
-            text(surf, "Szóköz / Fel / bal egér: ugrás az akadályok fölött", W // 2, 100, WHITE, 14, BLACK, "center")
+            outlined_title(surf, "GIVE CHASE!", W // 2, 50, 40, (255, 240, 140), (210, 90, 40))
+            text(surf, "Right arrow / D / right mouse: gallop (uses stamina)", W // 2, 88, WHITE, 14, BLACK, "center")
+            text(surf, "Space / Up / left mouse: jump over obstacles", W // 2, 100, WHITE, 14, BLACK, "center")
         if self.state == "end":
             text(surf, self.result, W // 2, 70, YELLOW if self.gold else (230, 200, 200), 20, BLACK, "center")
             if self.t > 1.5:
-                text(surf, "Kattints a folytatáshoz", W // 2, 94, WHITE, 14, BLACK, "center")
+                text(surf, "Click to continue", W // 2, 94, WHITE, 14, BLACK, "center")
 
 
-# ---------------------------------------------------------------- főmenü / vég
+# ---------------------------------------------------------------- main menu / end
 class TitleScene:
     def __init__(self, game):
         self.game = game
@@ -2327,11 +2327,11 @@ class TitleScene:
         game.audio.play_music()
 
     def items(self):
-        return [f"Oldal: {FACTIONS[self.side]['name']}",
-                f"Nehézség: {('Könnyű', 'Normál', 'Nehéz')[self.diff]}",
-                f"Zene: {'Be' if self.game.audio.music_on else 'Ki'}  (M)",
-                "Új hadjárat",
-                "Kilépés"]
+        return [f"Side: {FACTIONS[self.side]['name']}",
+                f"Difficulty: {('Easy', 'Normal', 'Hard')[self.diff]}",
+                f"Music: {'On' if self.game.audio.music_on else 'Off'}  (M)",
+                "New campaign",
+                "Quit"]
 
     def item_rect(self, i):
         return pygame.Rect(W // 2 - 80, 112 + i * 15, 160, 13)
@@ -2404,8 +2404,8 @@ class TitleScene:
         wave_flag(surf, spr.flags_big[0], 20, 16, self.t, 2.5)
         wave_flag(surf, spr.flags_big[1], W - 56, 16, self.t + 1.3, 2.5)
         outlined_title(surf, "North & South", W // 2, 14, 44, (255, 246, 180), (220, 120, 40))
-        text(surf, "H A T Á R H Á B O R Ú", W // 2, 48, (250, 230, 200), 18, (40, 10, 30), "center")
-        text(surf, "egy kitalált határvidék krónikája, 1861", W // 2, 64, (230, 200, 220), 14, (30, 10, 30), "center")
+        text(surf, "B O R D E R   W A R", W // 2, 48, (250, 230, 200), 18, (40, 10, 30), "center")
+        text(surf, "a chronicle of a fictional frontier, 1861", W // 2, 64, (230, 200, 220), 14, (30, 10, 30), "center")
         panel = pygame.Surface((176, 80), pygame.SRCALPHA)
         panel.fill((10, 8, 24, 170))
         surf.blit(panel, (W // 2 - 88, 108))
@@ -2415,7 +2415,7 @@ class TitleScene:
             if i == self.idx:
                 copper(surf, r, [(0, (120, 60, 30)), (0.5, (220, 140, 60)), (1, (120, 60, 30))], 1)
             text(surf, it, r.centerx, r.top + 2, WHITE if i == self.idx else (220, 210, 190), 14, BLACK, "center")
-        text(surf, "F11: teljes képernyő", W - 3, H - 10, (200, 220, 200), 12, BLACK, "right")
+        text(surf, "F11: fullscreen", W - 3, H - 10, (200, 220, 200), 12, BLACK, "right")
 
 
 class EndScene:
@@ -2469,18 +2469,18 @@ class EndScene:
         spr = self.game.sprites
         wave_flag(surf, spr.flags_big[ms.player if self.won else ms.ai], W // 2 - 17, 108, self.t, 2.5)
         if self.won:
-            outlined_title(surf, "GYŐZELEM!", W // 2, 30, 44, (255, 246, 160), (220, 130, 40))
-            line = f"{PROVS[ms.capital[ms.ai]][0]} vára elesett. A háborúnak vége!"
+            outlined_title(surf, "VICTORY!", W // 2, 30, 44, (255, 246, 160), (220, 130, 40))
+            line = f"The fort of {PROVS[ms.capital[ms.ai]][0]} has fallen. The war is over!"
         else:
-            outlined_title(surf, "VERESÉG", W // 2, 30, 44, (230, 230, 240), (110, 110, 150))
-            line = f"Elesett {PROVS[ms.capital[ms.player]][0]}. A hadjárat elveszett."
+            outlined_title(surf, "DEFEAT", W // 2, 30, 44, (230, 230, 240), (110, 110, 150))
+            line = f"{PROVS[ms.capital[ms.player]][0]} has fallen. The campaign is lost."
         text(surf, line, W // 2, 72, WHITE, 14, BLACK, "center")
-        text(surf, f"{ms.year}. {MONTHS[ms.month]}  —  {ms.rounds} hónap hadjárat", W // 2, 86, (220, 210, 180), 14, BLACK, "center")
+        text(surf, f"{MONTHS[ms.month]} {ms.year}  —  campaign length: {ms.rounds} mo.", W // 2, 86, (220, 210, 180), 14, BLACK, "center")
         if self.t > 1.5:
-            text(surf, "Nyomj meg egy gombot", W // 2, 170, YELLOW, 14, BLACK, "center")
+            text(surf, "Press any key", W // 2, 170, YELLOW, 14, BLACK, "center")
 
 
-# ---------------------------------------------------------------- játék
+# ---------------------------------------------------------------- game
 class Game:
     def __init__(self):
         pygame.mixer.pre_init(22050, -16, 1, 512)
@@ -2499,7 +2499,7 @@ class Game:
     def get_world(self):
         if self.world is None:
             self.screen.fill((16, 12, 24))
-            text(self.screen, "A térkép rajzolása...", W // 2, H // 2 - 6, GOLD, 18, BLACK, "center")
+            text(self.screen, "Drawing the map...", W // 2, H // 2 - 6, GOLD, 18, BLACK, "center")
             pygame.display.flip()
             self.world = World()
         return self.world
@@ -2527,7 +2527,7 @@ class Game:
 
 
 # ##############################################################################
-# 2. RÉSZ — MODERN KEZELŐFELÜLET
+# PART 2 — MODERN INTERFACE
 # ##############################################################################
 
 HERE = Path(__file__).resolve().parent
@@ -2541,14 +2541,14 @@ GOOD = (110, 210, 130)
 BAD = (236, 104, 92)
 PANEL = (15, 18, 26, 222)
 FUI = [(104, 148, 245), (196, 196, 204)]
-KIND_NAMES = ("Gyalogság", "Lovasság", "Tüzérség")
-TERRAIN_NAMES = {"plain": "síkság", "hills": "dombvidék", "forest": "erdő", "swamp": "mocsár"}
-SEASONS = ["Tél", "Tél", "Tavasz", "Tavasz", "Tavasz", "Nyár", "Nyár", "Nyár", "Ősz", "Ősz", "Ősz", "Tél"]
+KIND_NAMES = ("Infantry", "Cavalry", "Artillery")
+TERRAIN_NAMES = {"plain": "plains", "hills": "hills", "forest": "forest", "swamp": "swamp"}
+SEASONS = ["Winter", "Winter", "Spring", "Spring", "Spring", "Summer", "Summer", "Summer", "Autumn", "Autumn", "Autumn", "Winter"]
 
 DEFAULT_SETTINGS = dict(music=0.6, sfx=0.8, fullscreen=False, edge_scroll=True, hints=True)
 
 
-# ====================================================================== UI segédek
+# ====================================================================== UI helpers
 def rpanel(surf, rect, fill=PANEL, radius=12, border=(255, 255, 255, 26), shadow=True):
     r = pygame.Rect(rect)
     if r.w <= 0 or r.h <= 0:
@@ -2653,7 +2653,7 @@ def keycap(g, surf, label, x, cy, dark=False):
 
 
 def hint_strip(g, surf, items, cx, y):
-    """Billentyűtipp-sáv: [(gomb, leírás)] középre igazítva."""
+    """Key hint strip: [(key, description)], centred."""
     if not g.settings["hints"]:
         g.hint_rect = None
         return
@@ -2680,7 +2680,7 @@ def hint_strip(g, surf, items, cx, y):
         x += dw + gap
 
 
-# ====================================================================== kamera
+# ====================================================================== camera
 class Camera:
     def __init__(self, ww, wh, max_mult=4.0):
         self.ww, self.wh = ww, wh
@@ -2793,7 +2793,7 @@ class Camera:
         dst.set_clip(None)
 
 
-# ====================================================================== hang
+# ====================================================================== sound
 class ModernAudio(Audio):
     def __init__(self, settings):
         self.settings = settings
@@ -2811,9 +2811,9 @@ class ModernAudio(Audio):
             self.music_ch.set_volume(0.55 * self.settings["music"])
 
 
-# ====================================================================== párbeszédek
+# ====================================================================== dialogs
 class ModernDialog:
-    """A Dialog helyére lép (ugyanaz az aláírás), nagy felbontású rajzolással."""
+    """Replaces Dialog (same signature) with high-resolution drawing."""
 
     def __init__(self, title, lines, buttons, width=None, versus=None, terrain=None):
         self.title, self.lines = title, lines
@@ -2881,7 +2881,7 @@ class ModernDialog:
             x = r.x + int(14 * s) if i == 0 else r.right - colw - int(14 * s)
             flag = g.scaled(g.sprites.flags_big[f], 1.0 * s)
             surf.blit(flag, (x, r.y + int(12 * s)))
-            g.text(surf, ("Te — " if i == 0 else "") + FACTIONS[f]["name"], (x + flag.get_width() + int(8 * s), r.y + int(23 * s)),
+            g.text(surf, ("You — " if i == 0 else "") + FACTIONS[f]["name"], (x + flag.get_width() + int(8 * s), r.y + int(23 * s)),
                    15, FUI[f], True, "midleft")
             for k in range(3):
                 yy = r.y + int(48 * s) + k * int(26 * s)
@@ -2894,16 +2894,16 @@ class ModernDialog:
         if self.terrain:
             g.text(surf, TERRAIN_NAMES[self.terrain], (cx, r.y + int(58 * s)), 12, MUTED, False, "center")
         g.text(surf, f"{int(round(odds * 100))}%", (cx, r.y + int(90 * s)), 22, GOOD if odds >= 0.5 else BAD, True, "center")
-        g.text(surf, "esély", (cx, r.y + int(110 * s)), 11, MUTED, False, "center")
+        g.text(surf, "odds", (cx, r.y + int(110 * s)), 11, MUTED, False, "center")
 
 
 class RecruitDialog:
     def __init__(self, ms):
         self.ms = ms
         self.t = 0.0
-        self.buy_btns = [UIButton(f"Vásárlás · {RECRUIT[k][3]}", (lambda k=k: ms.buy(k)), pygame.K_1 + k, "primary",
+        self.buy_btns = [UIButton(f"Buy · {RECRUIT[k][3]}", (lambda k=k: ms.buy(k)), pygame.K_1 + k, "primary",
                                   enabled=(lambda k=k: self.can_buy(k)), keylabel=str(k + 1)) for k in range(3)]
-        self.close = UIButton("Kész", None, pygame.K_ESCAPE, "secondary", keylabel="Esc")
+        self.close = UIButton("Done", None, pygame.K_ESCAPE, "secondary", keylabel="Esc")
 
     def can_buy(self, k):
         ms = self.ms
@@ -2941,11 +2941,11 @@ class RecruitDialog:
         r.center = (sw // 2, sh // 2 + int((1 - min(1, self.t * 6)) * 20 * s))
         rpanel(surf, r, (18, 22, 32, 242), int(14 * s), (255, 255, 255, 40))
         pygame.draw.rect(surf, ACCENT, (r.x + int(18 * s), r.y + int(16 * s), int(4 * s), int(24 * s)), border_radius=2)
-        g.text(surf, "Toborzás", (r.x + int(30 * s), r.y + int(28 * s)), 24, TXT, True, "midleft")
+        g.text(surf, "Recruit", (r.x + int(30 * s), r.y + int(28 * s)), 24, TXT, True, "midleft")
         cap = PROVS[ms.capital[ms.player]][0]
-        g.text(surf, f"Az új egységek {cap} várában gyülekeznek.", (r.x + int(30 * s), r.y + int(56 * s)), 14, MUTED)
+        g.text(surf, f"New units muster at the fort of {cap}.", (r.x + int(30 * s), r.y + int(56 * s)), 14, MUTED)
         g.coin(surf, (r.right - int(120 * s), r.y + int(28 * s)), int(9 * s))
-        g.text(surf, f"{ms.gold[ms.player]} arany", (r.right - int(106 * s), r.y + int(28 * s)), 18, ACCENT, True, "midleft")
+        g.text(surf, f"{ms.gold[ms.player]} gold", (r.right - int(106 * s), r.y + int(28 * s)), 18, ACCENT, True, "midleft")
         army = ms.army_in(ms.capital[ms.player], ms.player)
         cw = (r.w - int(60 * s)) // 3
         for k in range(3):
@@ -2961,32 +2961,32 @@ class RecruitDialog:
             ic = g.unit_icon(ms.player, idx, 5.0 * s)
             surf.blit(ic, (c.centerx - ic.get_width() // 2, c.y + int(106 * s) - ic.get_height()))
             g.text(surf, name, (c.centerx, c.y + int(128 * s)), 18, TXT, True, "midtop")
-            g.text(surf, f"+{amount} egység", (c.centerx, c.y + int(152 * s)), 13, MUTED, False, "midtop")
+            g.text(surf, f"+{amount} unit{'s' if amount != 1 else ''}", (c.centerx, c.y + int(152 * s)), 13, MUTED, False, "midtop")
             have = army.c[idx] if army else 0
-            g.text(surf, f"Fővárosi sereg: {have}/{CAPS[idx]}", (c.x + int(14 * s), c.y + int(180 * s)), 12, MUTED)
+            g.text(surf, f"Capital army: {have}/{CAPS[idx]}", (c.x + int(14 * s), c.y + int(180 * s)), 12, MUTED)
             bar(surf, (c.x + int(14 * s), c.y + int(198 * s), c.w - int(28 * s), int(6 * s)), have / CAPS[idx], FUI[ms.player])
             b = self.buy_btns[k]
-            b.label = f"Vásárlás · {cost}"
+            b.label = f"Buy · {cost}"
             b.rect = pygame.Rect(c.x + int(12 * s), c.bottom - int(44 * s), c.w - int(24 * s), int(34 * s))
             b.draw(g, surf, mouse, size=14)
         self.close.rect = pygame.Rect(0, 0, self.close.width(g), int(36 * s))
         self.close.rect.bottomright = (r.right - int(20 * s), r.bottom - int(16 * s))
         self.close.draw(g, surf, mouse)
-        g.text(surf, "Az arany a tartományokból, vasútállomásokból és a fővárosból érkezik minden hónapban.",
+        g.text(surf, "Gold comes in every month from your provinces, railway stations and capital.",
                (r.x + int(24 * s), self.close.rect.centery), 12, MUTED, False, "midleft")
 
 
 class SettingsDialog:
-    ROWS = [("Zene hangereje", "music", "slider"), ("Effektek hangereje", "sfx", "slider"),
-            ("Teljes képernyő (F11)", "fullscreen", "toggle"), ("Kamera mozgatása a képernyő szélén", "edge_scroll", "toggle"),
-            ("Billentyűtippek megjelenítése", "hints", "toggle")]
+    ROWS = [("Music volume", "music", "slider"), ("Effects volume", "sfx", "slider"),
+            ("Fullscreen (F11)", "fullscreen", "toggle"), ("Move camera at screen edges", "edge_scroll", "toggle"),
+            ("Show key hints", "hints", "toggle")]
 
     def __init__(self, game):
         self.g = game
         self.t = 0.0
         self.drag = None
         self.rects = {}
-        self.done = UIButton("Kész", None, pygame.K_RETURN, "primary", keylabel="Enter")
+        self.done = UIButton("Done", None, pygame.K_RETURN, "primary", keylabel="Enter")
 
     def set_slider(self, key, x):
         r = self.rects[key]
@@ -3034,7 +3034,7 @@ class SettingsDialog:
         r.center = (sw // 2, sh // 2)
         rpanel(surf, r, (18, 22, 32, 244), int(14 * s), (255, 255, 255, 40))
         pygame.draw.rect(surf, ACCENT, (r.x + int(18 * s), r.y + int(16 * s), int(4 * s), int(24 * s)), border_radius=2)
-        g.text(surf, "Beállítások", (r.x + int(30 * s), r.y + int(28 * s)), 24, TXT, True, "midleft")
+        g.text(surf, "Settings", (r.x + int(30 * s), r.y + int(28 * s)), 24, TXT, True, "midleft")
         y = r.y + int(76 * s)
         for label, key, kind in self.ROWS:
             g.text(surf, label, (r.x + int(30 * s), y), 15, TXT, False, "midleft")
@@ -3058,10 +3058,10 @@ class SettingsDialog:
         self.done.rect = pygame.Rect(0, 0, self.done.width(g), int(38 * s))
         self.done.rect.bottomright = (r.right - int(20 * s), r.bottom - int(18 * s))
         self.done.draw(g, surf, mouse)
-        g.text(surf, "M: zene ki/be bárhol", (r.x + int(30 * s), self.done.rect.centery), 12, MUTED, False, "midleft")
+        g.text(surf, "M: music on/off anywhere", (r.x + int(30 * s), self.done.rect.centery), 12, MUTED, False, "midleft")
 
 
-# ====================================================================== mentés
+# ====================================================================== saving
 def save_game(ms):
     data = dict(v=1, player=ms.player, diff=ms.diff, owners=ms.owners, gold=ms.gold, month=ms.month, year=ms.year,
                 rounds=ms.rounds, stats=ms.stats, armies=[[a.owner, a.prov, a.c, a.moved] for a in ms.armies])
@@ -3085,11 +3085,11 @@ def load_game(game):
         a.moved = moved
         ms.armies.append(a)
     ms.dirty = True
-    ms.banner = [f"{ms.year}. {MONTHS[ms.month]}", "A hadjárat folytatódik", 2.4]
+    ms.banner = [f"{MONTHS[ms.month]} {ms.year}", "The campaign continues", 2.4]
     return ms
 
 
-# ====================================================================== hadjárat (térkép)
+# ====================================================================== campaign (map)
 class ModernMap(MapScene):
     def __init__(self, game, player, diff, intro=True):
         self.cam = Camera(W, MAP_H, 4.5)
@@ -3107,14 +3107,14 @@ class ModernMap(MapScene):
         self.rpan = False
         self.odds_cache = {}
         self.ui_rects = []
-        self.banner = [f"{self.year}. {MONTHS[self.month]}", f"Foglald el {PROVS[self.capital[self.ai]][0]} várát!", 3.0] if intro else None
-        self.btn_recruit = UIButton("Toborzás", self.open_recruit, pygame.K_t, "secondary", self.can_act, keylabel="T")
-        self.btn_end = UIButton("Kör vége", self.end_turn, pygame.K_RETURN, "primary", self.can_act, keylabel="Enter")
-        self.btn_menu = UIButton("Menü", self.open_pause, pygame.K_ESCAPE, "ghost", keylabel="Esc")
-        self.btn_help = UIButton("Súgó", game.open_help, pygame.K_F1, "ghost", keylabel="F1")
-        self.btn_next = UIButton("Következő sereg", self.next_army, pygame.K_TAB, "secondary", self.can_act, keylabel="Tab")
+        self.banner = [f"{MONTHS[self.month]} {self.year}", f"Capture the fort of {PROVS[self.capital[self.ai]][0]}!", 3.0] if intro else None
+        self.btn_recruit = UIButton("Recruit", self.open_recruit, pygame.K_t, "secondary", self.can_act, keylabel="T")
+        self.btn_end = UIButton("End turn", self.end_turn, pygame.K_RETURN, "primary", self.can_act, keylabel="Enter")
+        self.btn_menu = UIButton("Menu", self.open_pause, pygame.K_ESCAPE, "ghost", keylabel="Esc")
+        self.btn_help = UIButton("Help", game.open_help, pygame.K_F1, "ghost", keylabel="F1")
+        self.btn_next = UIButton("Next army", self.next_army, pygame.K_TAB, "secondary", self.can_act, keylabel="Tab")
 
-    # --- felülírt logika
+    # --- overridden logic
     def msg(self, s):
         self.game.toast(s)
 
@@ -3136,16 +3136,16 @@ class ModernMap(MapScene):
         att_odds = self.odds(army, enemy)
         if army.owner == self.player:
             podds = att_odds
-            title, line = "Csata", f"Sereged megtámadja az ellenséget: {name}."
-            buttons = [("Csatába!", lambda: self.start_battle(army, enemy, origin, target, True), pygame.K_RETURN, "primary"),
-                       ("Gyors döntés", lambda: self.start_battle(army, enemy, origin, target, False), pygame.K_q, "secondary"),
-                       ("Mégse", lambda: self.cancel_attack(army), pygame.K_ESCAPE, "ghost")]
+            title, line = "Battle", f"Your army attacks the enemy: {name}."
+            buttons = [("To battle!", lambda: self.start_battle(army, enemy, origin, target, True), pygame.K_RETURN, "primary"),
+                       ("Quick resolve", lambda: self.start_battle(army, enemy, origin, target, False), pygame.K_q, "secondary"),
+                       ("Cancel", lambda: self.cancel_attack(army), pygame.K_ESCAPE, "ghost")]
         else:
             podds = 1 - att_odds
-            title, line = "Támadás!", f"A {FACTIONS[army.owner]['name']} lecsap: {name}."
-            buttons = [("Védekezés!", lambda: self.start_battle(army, enemy, origin, target, True), pygame.K_RETURN, "primary"),
-                       ("Gyors döntés", lambda: self.start_battle(army, enemy, origin, target, False), pygame.K_q, "secondary")]
-        self.dialog = ModernDialog(title, [line, "Az esély a gyors döntés becslése; csatában a te kezedben a sors."],
+            title, line = "Attack!", f"The {FACTIONS[army.owner]['name']} strikes: {name}."
+            buttons = [("Defend!", lambda: self.start_battle(army, enemy, origin, target, True), pygame.K_RETURN, "primary"),
+                       ("Quick resolve", lambda: self.start_battle(army, enemy, origin, target, False), pygame.K_q, "secondary")]
+        self.dialog = ModernDialog(title, [line, "Odds are for quick resolve; in battle, fate is in your hands."],
                                    buttons, versus=(list(pa.c), list(aa.c), pa.owner, aa.owner, podds),
                                    terrain=PROVS[target][6])
         self.game.audio.play("bugle")
@@ -3154,7 +3154,7 @@ class ModernMap(MapScene):
 
     def cancel_attack(self, army):
         army.moved = False
-        self.game.toast("A támadást lefújtad.")
+        self.game.toast("You called off the attack.")
 
     def capture(self, prov, owner):
         if owner == self.player:
@@ -3170,7 +3170,7 @@ class ModernMap(MapScene):
     def end_round(self):
         super().end_round()
         self.odds_cache.clear()
-        self.banner = [f"{self.year}. {MONTHS[self.month]}", "A te köröd", 2.2]
+        self.banner = [f"{MONTHS[self.month]} {self.year}", "Your turn", 2.2]
         if not self.finished:
             save_game(self)
 
@@ -3183,24 +3183,24 @@ class ModernMap(MapScene):
             self.game.audio.play("coin")
             self.game.toast(f"+{RECRUIT[k][2]} {RECRUIT[k][0].lower()} — {PROVS[self.capital[self.player]][0]}", GOOD)
         else:
-            self.game.toast("Nincs elég arany, vagy a sereg betelt.", BAD)
+            self.game.toast("Not enough gold, or the army is full.", BAD)
 
     def open_pause(self):
         def do_save():
             ok = self.phase == "player" and save_game(self)
-            self.game.toast("Játék elmentve." if ok else "Most nem lehet menteni.", GOOD if ok else BAD)
-        self.dialog = ModernDialog("Szünet", ["A hadjárat minden kör elején automatikusan mentődik."],
-                                   [("Folytatás", None, pygame.K_ESCAPE, "primary"),
-                                    ("Mentés", do_save, pygame.K_F5, "secondary"),
-                                    ("Beállítások", lambda: setattr(self, "dialog", SettingsDialog(self.game)), pygame.K_o, "secondary"),
-                                    ("Főmenü", lambda: self.game.set_scene(TitleScene(self.game)), None, "ghost")])
+            self.game.toast("Game saved." if ok else "You can't save right now.", GOOD if ok else BAD)
+        self.dialog = ModernDialog("Pause", ["The campaign is saved automatically at the start of every turn."],
+                                   [("Continue", None, pygame.K_ESCAPE, "primary"),
+                                    ("Save", do_save, pygame.K_F5, "secondary"),
+                                    ("Settings", lambda: setattr(self, "dialog", SettingsDialog(self.game)), pygame.K_o, "secondary"),
+                                    ("Main menu", lambda: self.game.set_scene(TitleScene(self.game)), None, "ghost")])
 
     def next_army(self):
         if not self.can_act():
             return
         mine = [a for a in self.armies if a.owner == self.player and not a.moved]
         if not mine:
-            self.game.toast("Minden sereged lépett. Enter: kör vége.")
+            self.game.toast("All your armies have moved. Enter: end turn.")
             return
         i = (mine.index(self.sel) + 1) % len(mine) if self.sel in mine else 0
         self.sel = mine[i]
@@ -3208,7 +3208,7 @@ class ModernMap(MapScene):
         self.cam.center_on(ax, ay - 4)
         self.game.audio.play("click", 0.5)
 
-    # --- események
+    # --- events
     def over_ui(self, pos):
         return pos[1] < self.cam.view.top or any(r.collidepoint(pos) for r in self.ui_rects)
 
@@ -3251,7 +3251,7 @@ class ModernMap(MapScene):
                 self.cam.reset()
             elif k == pygame.K_F5:
                 ok = self.phase == "player" and save_game(self)
-                g.toast("Játék elmentve." if ok else "Most nem lehet menteni.", GOOD if ok else BAD)
+                g.toast("Game saved." if ok else "You can't save right now.", GOOD if ok else BAD)
             elif k in (pygame.K_PLUS, pygame.K_EQUALS, pygame.K_KP_PLUS):
                 self.cam.zoom_at(self.cam.view.center, 1)
             elif k in (pygame.K_MINUS, pygame.K_KP_MINUS):
@@ -3271,7 +3271,7 @@ class ModernMap(MapScene):
                 a = self.army_at_point(wp)
                 if a and a.owner == self.player:
                     if a.moved:
-                        g.toast("Ez a sereg már lépett ebben a hónapban.")
+                        g.toast("This army has already moved this month.")
                     else:
                         self.sel = a
                         self.drag_army, self.drag_start, self.dragging = a, e.pos, False
@@ -3337,7 +3337,7 @@ class ModernMap(MapScene):
         else:
             self.hover_t += dt
 
-    # --- rajz
+    # --- drawing
     def target_prov(self):
         if not self.sel or self.hover_prov < 0:
             return -1
@@ -3419,9 +3419,9 @@ class ModernMap(MapScene):
             c = (r.x + int(20 * s), r.centery)
             a0 = self.t * 6
             pygame.draw.arc(screen, ACCENT, (c[0] - int(8 * s), c[1] - int(8 * s), int(16 * s), int(16 * s)), a0, a0 + 4.2, max(2, int(3 * s)))
-            g.text(screen, f"{FACTIONS[self.ai]['name']} lép…", (r.x + int(36 * s), r.centery), 14, TXT, True, "midleft")
-        hint_strip(g, screen, [("Bal klikk", "kijelölés"), ("Jobb klikk / húzás", "mozgás"), ("Görgő", "zoom"),
-                               ("WASD / jobb-húzás", "kamera"), ("Tab", "következő"), ("F1", "súgó")],
+            g.text(screen, f"{FACTIONS[self.ai]['name']} is moving…", (r.x + int(36 * s), r.centery), 14, TXT, True, "midleft")
+        hint_strip(g, screen, [("Left click", "select"), ("Right click / drag", "move"), ("Wheel", "zoom"),
+                               ("WASD / right-drag", "camera"), ("Tab", "next"), ("F1", "help")],
                    sw // 2, sh - int(10 * s))
         if self.banner:
             self.draw_banner(screen)
@@ -3487,18 +3487,18 @@ class ModernMap(MapScene):
         enemy = self.army_in(tgt, self.ai)
         friend = self.army_in(tgt, self.player)
         if enemy:
-            col, title = BAD, "Támadás"
+            col, title = BAD, "Attack"
             od = self.odds(a, enemy)
-            sub = f"Becsült esély: {int(round(od * 100))}%   ({enemy.total()} ellenséges egység)"
+            sub = f"Estimated odds: {int(round(od * 100))}%   (enemy units: {enemy.total()})"
         elif self.owners[tgt] != self.player:
-            col, title = ACCENT, "Elfoglalás"
-            sub = f"+{self.income(tgt)} arany / hónap" + ("  ·  vasútállomás: szekérüldözés!" if PROVS[tgt][4] else "")
+            col, title = ACCENT, "Capture"
+            sub = f"+{self.income(tgt)} gold / month" + ("  ·  railway station: wagon chase!" if PROVS[tgt][4] else "")
         elif friend:
-            col, title = GOOD, "Egyesítés"
-            sub = f"A két sereg összeolvad ({friend.total()} + {a.total()})"
+            col, title = GOOD, "Merge"
+            sub = f"The two armies merge ({friend.total()} + {a.total()})"
         else:
-            col, title = (210, 220, 235), "Mozgás"
-            sub = "Átvonulás saját területen"
+            col, title = (210, 220, 235), "Move"
+            sub = "Marching through friendly territory"
         self.path(screen, p0, p2, col, True)
         f1, f2 = g.font(14, True), g.font(12)
         w = max(f1.size(title + " · " + PROVS[tgt][0])[0], f2.size(sub)[0]) + int(24 * s)
@@ -3548,7 +3548,7 @@ class ModernMap(MapScene):
         g = self.game
         s = g.s
         def corner(w, h):
-            # a térkép jobb alsó sarka; ha a billentyűtipp-sávba lógna, fölé kerül
+            # bottom right corner of the map; moved above the key hint strip if it would overlap it
             r = pygame.Rect(0, 0, w, h)
             r.bottomright = (self.cam.view.right - int(14 * s), self.cam.view.bottom - int(14 * s))
             hr = getattr(g, "hint_rect", None)
@@ -3562,7 +3562,7 @@ class ModernMap(MapScene):
             self.ui_rects.append(r)
             fl = g.scaled(g.sprites.flags_big[a.owner], 0.8 * s)
             screen.blit(fl, (r.x + int(14 * s), r.y + int(14 * s)))
-            g.text(screen, "Sereg", (r.x + int(14 * s) + fl.get_width() + int(10 * s), r.y + int(12 * s)), 12, MUTED)
+            g.text(screen, "Army", (r.x + int(14 * s) + fl.get_width() + int(10 * s), r.y + int(12 * s)), 12, MUTED)
             g.text(screen, PROVS[a.prov][0], (r.x + int(14 * s) + fl.get_width() + int(10 * s), r.y + int(26 * s)), 17, TXT, True)
             yy = r.y + int(62 * s)
             for k in range(3):
@@ -3572,11 +3572,11 @@ class ModernMap(MapScene):
                 g.text(screen, f"{a.c[k]}/{CAPS[k]}", (r.right - int(16 * s), yy + int(4 * s)), 13, TXT, True, "topright")
                 bar(screen, (r.x + int(60 * s), yy + int(22 * s), r.w - int(76 * s), int(5 * s)), a.c[k] / CAPS[k], FUI[a.owner])
                 yy += int(38 * s)
-            g.text(screen, f"Harcérték: {a.strength():.1f}", (r.x + int(16 * s), yy + int(4 * s)), 13, ACCENT, True)
-            st, col = ("Mozgásra kész", GOOD) if not a.moved else ("Már lépett", MUTED)
+            g.text(screen, f"Strength: {a.strength():.1f}", (r.x + int(16 * s), yy + int(4 * s)), 13, ACCENT, True)
+            st, col = ("Ready to move", GOOD) if not a.moved else ("Already moved", MUTED)
             g.text(screen, st, (r.right - int(16 * s), yy + int(4 * s)), 13, col, True, "topright")
-            g.text(screen, "Húzd vagy jobb klikk egy kiemelt", (r.x + int(16 * s), yy + int(28 * s)), 12, MUTED)
-            g.text(screen, "szomszédos tartományra.", (r.x + int(16 * s), yy + int(44 * s)), 12, MUTED)
+            g.text(screen, "Drag to or right-click a highlighted", (r.x + int(16 * s), yy + int(28 * s)), 12, MUTED)
+            g.text(screen, "neighbouring province.", (r.x + int(16 * s), yy + int(44 * s)), 12, MUTED)
             self.btn_next.rect = pygame.Rect(r.x + int(14 * s), r.bottom - int(44 * s), r.w - int(28 * s), int(32 * s))
             self.btn_next.draw(g, screen, mouse, size=13)
         else:
@@ -3585,8 +3585,8 @@ class ModernMap(MapScene):
             r = corner(int(230 * s), int(92 * s))
             rpanel(screen, r, PANEL, int(12 * s))
             self.ui_rects.append(r)
-            g.text(screen, "Seregeid", (r.x + int(14 * s), r.y + int(12 * s)), 12, MUTED)
-            g.text(screen, f"{len(ready)} kész / {len(tot)}", (r.x + int(14 * s), r.y + int(26 * s)), 17, TXT, True)
+            g.text(screen, "Your armies", (r.x + int(14 * s), r.y + int(12 * s)), 12, MUTED)
+            g.text(screen, f"{len(ready)} ready / {len(tot)}", (r.x + int(14 * s), r.y + int(26 * s)), 17, TXT, True)
             self.btn_next.rect = pygame.Rect(r.x + int(14 * s), r.bottom - int(40 * s), r.w - int(28 * s), int(30 * s))
             self.btn_next.draw(g, screen, mouse, size=13)
 
@@ -3605,14 +3605,14 @@ class ModernMap(MapScene):
         screen.blit(fl, (x, cy - fl.get_height() // 2))
         x += fl.get_width() + int(10 * s)
         g.text(screen, FACTIONS[self.player]["name"], (x, cy - int(9 * s)), 16, FUI[self.player], True, "midleft")
-        g.text(screen, ("Könnyű", "Normál", "Nehéz")[self.diff] + " hadjárat", (x, cy + int(10 * s)), 11, MUTED, False, "midleft")
+        g.text(screen, ("Easy", "Normal", "Hard")[self.diff] + " campaign", (x, cy + int(10 * s)), 11, MUTED, False, "midleft")
         x += int(170 * s)
         g.coin(screen, (x + int(10 * s), cy), int(10 * s))
         g.text(screen, str(self.gold[self.player]), (x + int(26 * s), cy - int(8 * s)), 19, ACCENT, True, "midleft")
-        g.text(screen, f"+{self.side_income(self.player)} / hónap", (x + int(26 * s), cy + int(11 * s)), 11, MUTED, False, "midleft")
+        g.text(screen, f"+{self.side_income(self.player)} / month", (x + int(26 * s), cy + int(11 * s)), 11, MUTED, False, "midleft")
         x += int(120 * s)
-        g.text(screen, f"{self.year}. {MONTHS[self.month]}", (x, cy - int(8 * s)), 16, TXT, True, "midleft")
-        g.text(screen, f"{SEASONS[self.month]} · {self.rounds + 1}. hónap", (x, cy + int(11 * s)), 11, MUTED, False, "midleft")
+        g.text(screen, f"{MONTHS[self.month]} {self.year}", (x, cy - int(8 * s)), 16, TXT, True, "midleft")
+        g.text(screen, f"{SEASONS[self.month]} · month {self.rounds + 1}", (x, cy + int(11 * s)), 11, MUTED, False, "midleft")
         x += int(150 * s)
         mine = sum(1 for p in self.owners if p == self.player)
         bw = int(200 * s)
@@ -3624,7 +3624,7 @@ class ModernMap(MapScene):
             bx -= w + int(8 * s)
         bw = min(bw, bx - x - int(20 * s))
         if bw > 60 * s:
-            g.text(screen, "Terület", (x, cy - int(14 * s)), 11, MUTED, False, "midleft")
+            g.text(screen, "Territory", (x, cy - int(14 * s)), 11, MUTED, False, "midleft")
             g.text(screen, f"{mine} / {len(PROVS)}", (x + bw, cy - int(14 * s)), 11, TXT, True, "midright")
             br = pygame.Rect(x, cy + int(2 * s), bw, int(10 * s))
             bar(screen, br, 1.0, FUI[self.ai])
@@ -3657,16 +3657,16 @@ class ModernMap(MapScene):
         pr = PROVS[p]
         o = self.owners[p]
         lines = [(pr[0], ACCENT, True), (FACTIONS[o]["name"], FUI[o], False),
-                 (f"Jövedelem: +{self.income(p)} arany" + ("  ·  vasút" if pr[4] else "") + ("  ·  FŐVÁROS" if pr[5] else ""), TXT, False),
-                 (f"Terep: {TERRAIN_NAMES[pr[6]]}", MUTED, False)]
+                 (f"Income: +{self.income(p)} gold" + ("  ·  railway" if pr[4] else "") + ("  ·  CAPITAL" if pr[5] else ""), TXT, False),
+                 (f"Terrain: {TERRAIN_NAMES[pr[6]]}", MUTED, False)]
         for sd in (0, 1):
             a = self.army_in(p, sd)
             if a:
-                lines.append((f"{FACTIONS[sd]['short']} sereg: {a.c[0]} gyalog · {a.c[1]} lovas · {a.c[2]} ágyú", FUI[sd], False))
+                lines.append((f"{FACTIONS[sd]['short']} army: {a.c[0]} infantry · {a.c[1]} cavalry · {a.c[2]} cannon", FUI[sd], False))
         g.tip = lines
 
 
-# ====================================================================== csata
+# ====================================================================== battle
 class ModernBattle(BattleScene):
     def __init__(self, *args, **kw):
         super().__init__(*args, **kw)
@@ -3691,19 +3691,19 @@ class ModernBattle(BattleScene):
         self.cursor = None
         self.chips = []
         self.minimap = pygame.Rect(0, 0, 0, 0)
-        self.cmds = [UIButton("Roham", self.cmd_charge, pygame.K_SPACE, "primary", self.can_command, "A kijelöltek megrohamozzák a legközelebbi ellenséget", "Szóköz"),
-                     UIButton("Támadó mozgás", self.cmd_amove, pygame.K_a, "secondary", self.can_command, "Menet a célpontig, útközben harcolnak", "A"),
-                     UIButton("Állj", self.cmd_hold, pygame.K_h, "secondary", self.can_command, "Megállnak, és helyben tüzelnek", "H"),
-                     UIButton("Szünet", self.cmd_pause, pygame.K_p, "ghost", self.live, "A csata megállítása (parancsok kiadhatók)", "P"),
-                     UIButton("Sebesség 1×", self.cmd_speed, pygame.K_f, "ghost", self.live, "Játéksebesség váltása", "F"),
-                     UIButton("Visszavonulás", self.cmd_retreat, pygame.K_r, "danger", self.live, "Elhagyod a csatateret (veszteséggel)", "R")]
-        self.cont = UIButton("Folytatás", None, pygame.K_RETURN, "primary", keylabel="Enter")
-        self.btn_help = UIButton("Súgó", self.game.open_help, pygame.K_F1, "ghost", keylabel="F1")
+        self.cmds = [UIButton("Charge", self.cmd_charge, pygame.K_SPACE, "primary", self.can_command, "Selected units charge the nearest enemy", "Space"),
+                     UIButton("Attack move", self.cmd_amove, pygame.K_a, "secondary", self.can_command, "March to the target, fighting along the way", "A"),
+                     UIButton("Hold", self.cmd_hold, pygame.K_h, "secondary", self.can_command, "Stop and fire from where they stand", "H"),
+                     UIButton("Pause", self.cmd_pause, pygame.K_p, "ghost", self.live, "Pause the battle (you can still give orders)", "P"),
+                     UIButton("Speed 1×", self.cmd_speed, pygame.K_f, "ghost", self.live, "Change game speed", "F"),
+                     UIButton("Retreat", self.cmd_retreat, pygame.K_r, "danger", self.live, "Leave the battlefield (with losses)", "R")]
+        self.cont = UIButton("Continue", None, pygame.K_RETURN, "primary", keylabel="Enter")
+        self.btn_help = UIButton("Help", self.game.open_help, pygame.K_F1, "ghost", keylabel="F1")
         self.steering = False
         for u in self.mine():
             u.sel = True
 
-    # --- parancsok
+    # --- commands
     def mine(self):
         return self.alive(0)
 
@@ -3717,7 +3717,7 @@ class ModernBattle(BattleScene):
         return bool(self.mine()) and not self.over
 
     def command_units(self):
-        """A parancs címzettjei: a kijelöltek, vagy kijelölés híján az egész sereg (mint a jobb klikknél)."""
+        """Who receives the order: the selected units, or the whole army if none are selected (as with right click)."""
         if not self.selected():
             for u in self.mine():
                 u.sel = True
@@ -3741,15 +3741,15 @@ class ModernBattle(BattleScene):
 
     def cmd_speed(self):
         self.speed = 2 if self.speed == 1 else 1
-        self.cmds[4].label = f"Sebesség {self.speed}×"
+        self.cmds[4].label = f"Speed {self.speed}×"
 
     def cmd_retreat(self):
         if self.over:
             return
-        self.modal = ModernDialog("Visszavonulás?", ["A menekülés közben a sereged kb. 30%-a odavész,",
-                                                     "és a tartomány az ellenségnél marad."],
-                                  [("Visszavonulás", self.do_retreat, pygame.K_RETURN, "danger"),
-                                   ("Harc folytatása", None, pygame.K_ESCAPE, "secondary")])
+        self.modal = ModernDialog("Retreat?", ["About 30% of your army will be lost in the retreat,",
+                                                     "and the province will stay in enemy hands."],
+                                  [("Retreat", self.do_retreat, pygame.K_RETURN, "danger"),
+                                   ("Keep fighting", None, pygame.K_ESCAPE, "secondary")])
 
     def select_kind(self, kind, add=False):
         for u in self.mine():
@@ -3772,8 +3772,8 @@ class ModernBattle(BattleScene):
                 d = math.hypot(u.near.x - u.x, u.near.y - u.y)
                 rng = {"inf": RANGE_INF, "cav": 60, "art": RANGE_ART[1]}[u.kind]
                 if d <= rng:
-                    # harc a közeli ellenséggel, de a parancs megmarad:
-                    # ha ez az ellenfél elesik vagy kikerül a hatótávból, folytatják a menetet
+                    # fight the nearby enemy, but keep the order:
+                    # if this opponent falls or leaves range, they resume the march
                     u.state = "advance"
                     super().step(u, dt, foes)
                     if u.state == "advance":
@@ -3786,7 +3786,7 @@ class ModernBattle(BattleScene):
             return
         return super().step(u, dt, foes)
 
-    # --- események
+    # --- events
     def world_unit_at(self, wpos, side=None, r=7.0):
         best, bd = None, r * r
         for u in self.units:
@@ -3837,7 +3837,7 @@ class ModernBattle(BattleScene):
                 n = k - pygame.K_0
                 if mods & pygame.KMOD_CTRL:
                     self.groups[n] = self.selected()
-                    g.toast(f"{n}. csoport mentve ({len(self.groups[n])} egység)")
+                    g.toast(f"Group {n} saved (units: {len(self.groups[n])})")
                 else:
                     grp = [u for u in self.groups.get(n, []) if u.alive]
                     if grp:
@@ -3975,7 +3975,7 @@ class ModernBattle(BattleScene):
         frozen = self.modal or g.help_open or self.over
         sel = self.selected() if not frozen else []
         if (sx or sy) and sel:
-            # közvetlen, joystick-szerű irányítás: a kijelöltek a nyíl irányába menetelnek
+            # direct, joystick-like control: the selected units march in the direction of the arrow
             n = math.hypot(sx, sy)
             for u in sel:
                 u.state, u.target = "move", None
@@ -4000,9 +4000,9 @@ class ModernBattle(BattleScene):
         super().update(dt * self.speed)
 
     def draw_hud(self, surf):
-        pass  # a régi, alacsony felbontású HUD helyett nagy felbontású UI
+        pass  # high-resolution UI instead of the old low-resolution HUD
 
-    # --- rajz
+    # --- drawing
     def draw(self, screen):
         g = self.game
         s = g.s
@@ -4025,23 +4025,23 @@ class ModernBattle(BattleScene):
         self.draw_topbar(screen, tb)
         self.draw_command_card(screen, mouse, cb)
         if not self.over:
-            hint_strip(g, screen, [("Bal klikk / húzás", "kijelölés"), ("Jobb klikk", "mozgás / támadás"),
-                                   ("Nyilak", "közvetlen irányítás"), ("1-2-3 · 4", "típus · mind"),
-                                   ("Szóköz", "roham"), ("F1", "súgó")], sw // 2, sh - cb - int(8 * s))
+            hint_strip(g, screen, [("Left click / drag", "select"), ("Right click", "move / attack"),
+                                   ("Arrows", "direct control"), ("1-2-3 · 4", "type · all"),
+                                   ("Space", "charge"), ("F1", "help")], sw // 2, sh - cb - int(8 * s))
         g.toast_y = tb + int(10 * s)
         if self.t < 2.4 and not self.over:
             a = int(255 * clamp(min(self.t * 3, (2.4 - self.t) * 2.5), 0, 1))
-            g.text(screen, "CSATA", (sw // 2, self.cam.view.centery - int(22 * s)), 48, (255, 240, 200), True, "center", alpha=a)
-            g.text(screen, f"{self.place} · {TERRAIN_NAMES[self.terrain]}" + (" · tél" if self.winter else ""),
+            g.text(screen, "BATTLE", (sw // 2, self.cam.view.centery - int(22 * s)), 48, (255, 240, 200), True, "center", alpha=a)
+            g.text(screen, f"{self.place} · {TERRAIN_NAMES[self.terrain]}" + (" · winter" if self.winter else ""),
                    (sw // 2, self.cam.view.centery + int(20 * s)), 16, ACCENT, False, "center", alpha=a)
         if self.paused and not self.over and not self.modal:
             r = pygame.Rect(0, 0, int(260 * s), int(52 * s))
             r.center = (sw // 2, self.cam.view.top + int(46 * s))
             rpanel(screen, r, (12, 14, 20, 225), int(10 * s))
-            g.text(screen, "SZÜNET", (r.centerx, r.centery - int(6 * s)), 20, TXT, True, "center")
-            g.text(screen, "P / Esc: folytatás · a parancsok kiadhatók", (r.centerx, r.centery + int(14 * s)), 11, MUTED, False, "center")
+            g.text(screen, "PAUSED", (r.centerx, r.centery - int(6 * s)), 20, TXT, True, "center")
+            g.text(screen, "P / Esc: resume · you can still give orders", (r.centerx, r.centery + int(14 * s)), 11, MUTED, False, "center")
         if self.amove_mode:
-            g.text(screen, "Támadó mozgás: kattints a célpontra", (mouse[0] + int(18 * s), mouse[1] + int(14 * s)), 13, (255, 170, 80), True)
+            g.text(screen, "Attack move: click the target", (mouse[0] + int(18 * s), mouse[1] + int(14 * s)), 13, (255, 170, 80), True)
         if self.over:
             self.draw_result(screen, mouse)
         if self.modal:
@@ -4087,11 +4087,11 @@ class ModernBattle(BattleScene):
                 pygame.draw.rect(screen, col, (int(x - bw / 2), int(y), int(bw * frac), bh))
         screen.set_clip(None)
         if hov and not self.sel_drag:
-            nm = {"inf": "Gyalogos", "cav": "Lovas", "art": "Ágyú"}[hov.kind]
+            nm = {"inf": "Infantryman", "cav": "Cavalry", "art": "Cannon"}[hov.kind]
             f = FACTIONS[self.fac[hov.side]]
-            st = {"idle": "áll", "move": "menetel", "amove": "támadó menet", "attack": "támad", "advance": "rohamoz"}.get(hov.state, "")
+            st = {"idle": "idle", "move": "marching", "amove": "attack-moving", "attack": "attacking", "advance": "charging"}.get(hov.state, "")
             g.tip = [(f"{nm} · {f['short']}", FUI[self.fac[hov.side]], True),
-                     (f"Életerő: {hov.hp}/{UHP[hov.kind]}  ·  {st}", MUTED, False)]
+                     (f"Health: {hov.hp}/{UHP[hov.kind]}  ·  {st}", MUTED, False)]
 
     def side_counts(self, side):
         al = self.alive(side)
@@ -4155,11 +4155,11 @@ class ModernBattle(BattleScene):
         screen.blit(bg, r.topleft)
         pygame.draw.line(screen, (60, 66, 80), r.topleft, r.topright)
         pad = int(14 * s)
-        # bal: kijelölés
+        # left: selection
         left = pygame.Rect(pad, r.y + pad, int(330 * s), cb - 2 * pad)
         sel = self.selected()
         mine = self.mine()
-        g.text(screen, f"Kijelölve: {len(sel)} / {len(mine)}" if sel else "Nincs kijelölés: a parancs mindenkinek szól",
+        g.text(screen, f"Selected: {len(sel)} / {len(mine)}" if sel else "No selection: orders go to everyone",
                (left.x, left.y), 13, TXT if sel else MUTED, True)
         self.chips = []
         cw = (left.w - int(16 * s)) // 3
@@ -4176,14 +4176,14 @@ class ModernBattle(BattleScene):
             g.text(screen, "123"[i], (cr.right - int(8 * s), cr.bottom - int(6 * s)), 11, MUTED, True, "bottomright")
             self.chips.append((cr, kind))
         gl = "  ".join(f"{n}:{sum(1 for u in v if u.alive)}" for n, v in sorted(self.groups.items()) if any(u.alive for u in v))
-        g.text(screen, ("Csoportok  " + gl) if gl else "Ctrl+5–9: csoport mentése · 5–9: előhívás",
+        g.text(screen, ("Groups  " + gl) if gl else "Ctrl+5–9: save group · 5–9: recall",
                (left.x, left.bottom), 11, MUTED, False, "bottomleft")
-        # jobb: minitérkép
+        # right: minimap
         mh = cb - 2 * pad
         mw = int(mh * W / H)
         self.minimap = pygame.Rect(sw - pad - mw, r.y + pad, mw, mh)
         self.draw_minimap(screen)
-        # közép: parancsok
+        # centre: commands
         mid = pygame.Rect(left.right + int(24 * s), r.y + pad, self.minimap.x - left.right - int(48 * s), cb - 2 * pad)
         cols = 3
         bw = (mid.w - (cols - 1) * int(8 * s)) // cols
@@ -4222,15 +4222,15 @@ class ModernBattle(BattleScene):
         r.center = (sw // 2, sh // 2 + int((1 - k) * 24 * s))
         rpanel(screen, r, (18, 22, 32, 245), int(14 * s), (255, 255, 255, 40))
         if self.won:
-            title, col = "Győzelem!", ACCENT
+            title, col = "Victory!", ACCENT
         else:
-            title, col = ("Visszavonulás" if self.retreated else "Vereség"), (190, 196, 214)
+            title, col = ("Retreat" if self.retreated else "Defeat"), (190, 196, 214)
         g.text(screen, title, (r.centerx, r.y + int(40 * s)), 34, col, True, "center")
-        g.text(screen, f"{self.place} · {int(self.t // 60)}:{int(self.t % 60):02d} perc", (r.centerx, r.y + int(72 * s)), 13, MUTED, False, "center")
+        g.text(screen, f"{self.place} · {int(self.t // 60)}:{int(self.t % 60):02d} min", (r.centerx, r.y + int(72 * s)), 13, MUTED, False, "center")
         pc, ac = self.result
         p0, a0 = self.start
         colw = (r.w - int(60 * s)) // 2
-        for i, (now, was, fi, label) in enumerate(((pc, p0, self.fac[0], "Sereged"), (ac, a0, self.fac[1], "Ellenség"))):
+        for i, (now, was, fi, label) in enumerate(((pc, p0, self.fac[0], "Your army"), (ac, a0, self.fac[1], "Enemy"))):
             x = r.x + int(20 * s) + i * (colw + int(20 * s))
             y = r.y + int(98 * s)
             g.text(screen, label, (x, y), 14, FUI[fi], True)
@@ -4250,12 +4250,12 @@ class ModernBattle(BattleScene):
             self.cont.draw(g, screen, mouse)
 
 
-# ====================================================================== szekérüldözés
+# ====================================================================== wagon chase
 class ModernChase(ChaseScene):
     def __init__(self, *args, **kw):
         super().__init__(*args, **kw)
         self.low = opaque_surface((W, H))
-        self.cont = UIButton("Folytatás", None, pygame.K_RETURN, "primary", keylabel="Enter")
+        self.cont = UIButton("Continue", None, pygame.K_RETURN, "primary", keylabel="Enter")
 
     def handle(self, e):
         if e.type == pygame.KEYDOWN and e.key in (pygame.K_RETURN, pygame.K_KP_ENTER) and self.state == "end" and self.t > 1.5:
@@ -4316,13 +4316,13 @@ class ModernChase(ChaseScene):
         r = pygame.Rect(0, 0, int(760 * s), int(62 * s))
         r.midtop = (sw // 2, int(14 * s))
         rpanel(screen, r, (12, 14, 20, 215), int(12 * s))
-        g.text(screen, "Szekérüldözés", (r.x + int(18 * s), r.centery), 18, ACCENT, True, "midleft")
+        g.text(screen, "Wagon Chase", (r.x + int(18 * s), r.centery), 18, ACCENT, True, "midleft")
         x = r.x + int(190 * s)
-        g.text(screen, "Erő", (x, r.y + int(14 * s)), 11, MUTED)
+        g.text(screen, "Pwr", (x, r.y + int(14 * s)), 11, MUTED)
         bar(screen, (x, r.y + int(32 * s), int(150 * s), int(10 * s)), self.stam, GOOD if self.stam > 0.3 else BAD)
         x += int(176 * s)
         gap = self.wx - self.px
-        g.text(screen, "Távolság", (x, r.y + int(14 * s)), 11, MUTED)
+        g.text(screen, "Distance", (x, r.y + int(14 * s)), 11, MUTED)
         tr = pygame.Rect(x, r.y + int(32 * s), int(200 * s), int(10 * s))
         bar(screen, tr, 1.0, (255, 255, 255, 24))
         k2 = clamp((gap - 24) / 300, 0, 1)
@@ -4330,14 +4330,14 @@ class ModernChase(ChaseScene):
         pygame.draw.circle(screen, ACCENT, (int(tr.x + tr.w * k2), tr.centery), int(7 * s))
         g.text(screen, f"{int(max(0, gap - 24))} m", (tr.right + int(10 * s), tr.centery), 14, TXT, True, "midleft")
         left = max(0, 35 - self.t) if self.state == "run" else 35
-        g.text(screen, f"{int(left)} mp", (r.right - int(18 * s), r.centery), 20, TXT if left > 8 else BAD, True, "midright")
+        g.text(screen, f"{int(left)} s", (r.right - int(18 * s), r.centery), 20, TXT if left > 8 else BAD, True, "midright")
         if self.state == "intro":
             c = pygame.Rect(0, 0, int(520 * s), int(170 * s))
             c.center = (sw // 2, sh // 2)
             rpanel(screen, c, (14, 16, 24, 230), int(14 * s))
-            g.text(screen, "Utána!", (c.centerx, c.y + int(36 * s)), 32, ACCENT, True, "center")
-            for i, (keys, desc) in enumerate(((("Jobbra", "D", "Jobb egér"), "vágta — fogyasztja az erőt"),
-                                              (("Szóköz", "Fel", "Bal egér"), "ugrás az akadályok fölött"))):
+            g.text(screen, "Give chase!", (c.centerx, c.y + int(36 * s)), 32, ACCENT, True, "center")
+            for i, (keys, desc) in enumerate(((("Right", "D", "Right mouse"), "gallop — uses stamina"),
+                                              (("Space", "Up", "Left mouse"), "jump over obstacles"))):
                 y = c.y + int(84 * s) + i * int(36 * s)
                 xx = c.x + int(40 * s)
                 for kk in keys:
@@ -4347,9 +4347,9 @@ class ModernChase(ChaseScene):
             c = pygame.Rect(0, 0, int(460 * s), int(170 * s))
             c.center = (sw // 2, sh // 2)
             rpanel(screen, c, (14, 16, 24, 235), int(14 * s))
-            g.text(screen, "Elkaptad!" if self.gold else "Elmenekült…", (c.centerx, c.y + int(38 * s)), 30,
+            g.text(screen, "You caught it!" if self.gold else "It got away…", (c.centerx, c.y + int(38 * s)), 30,
                    ACCENT if self.gold else (200, 204, 220), True, "center")
-            g.text(screen, f"Zsákmány: {self.gold} arany" if self.gold else "A szekér elérte a hegyeket.",
+            g.text(screen, f"Loot: {self.gold} gold" if self.gold else "The wagon reached the hills.",
                    (c.centerx, c.y + int(76 * s)), 15, TXT, False, "center")
             if self.t > 1.5:
                 self.cont.rect = pygame.Rect(0, 0, self.cont.width(g) + int(20 * s), int(38 * s))
@@ -4357,7 +4357,7 @@ class ModernChase(ChaseScene):
                 self.cont.draw(g, screen, mouse)
 
 
-# ====================================================================== vége
+# ====================================================================== end
 class ModernEnd(EndScene):
     def __init__(self, game, won, mapscene):
         super().__init__(game, won, mapscene)
@@ -4366,7 +4366,7 @@ class ModernEnd(EndScene):
             SAVE_PATH.unlink()
         except OSError:
             pass
-        self.btn = UIButton("Főmenü", None, pygame.K_RETURN, "primary", keylabel="Enter")
+        self.btn = UIButton("Main menu", None, pygame.K_RETURN, "primary", keylabel="Enter")
 
     def handle(self, e):
         if self.t > 1.5 and ((e.type == pygame.MOUSEBUTTONDOWN and e.button == 1) or
@@ -4388,10 +4388,10 @@ class ModernEnd(EndScene):
         sw, sh = screen.get_size()
         screen.blit(pygame.transform.scale(low, (sw, sh)), (0, 0))
         ms = self.ms
-        g.text(screen, "Győzelem!" if self.won else "Vereség", (sw // 2, int(sh * 0.2)), 64,
+        g.text(screen, "Victory!" if self.won else "Defeat", (sw // 2, int(sh * 0.2)), 64,
                ACCENT if self.won else (200, 204, 222), True, "center")
-        line = (f"{PROVS[ms.capital[ms.ai]][0]} vára elesett. A háborúnak vége!" if self.won
-                else f"Elesett {PROVS[ms.capital[ms.player]][0]}. A hadjárat elveszett.")
+        line = (f"The fort of {PROVS[ms.capital[ms.ai]][0]} has fallen. The war is over!" if self.won
+                else f"{PROVS[ms.capital[ms.player]][0]} has fallen. The campaign is lost.")
         g.text(screen, line, (sw // 2, int(sh * 0.2) + int(52 * s)), 17, TXT, False, "center")
         r = pygame.Rect(0, 0, int(520 * s), int(230 * s))
         r.center = (sw // 2, int(sh * 0.58))
@@ -4399,9 +4399,9 @@ class ModernEnd(EndScene):
         fl = g.scaled(g.sprites.flags_big[ms.player if self.won else ms.ai], 1.6 * s)
         wave = fl
         screen.blit(wave, (r.x + int(26 * s), r.y + int(26 * s)))
-        stats = [("Hadjárat hossza", f"{ms.rounds} hónap"), ("Megnyert csaták", str(ms.stats["won"])),
-                 ("Elvesztett csaták", str(ms.stats["lost"])), ("Elfoglalt tartományok", str(ms.stats["captured"])),
-                 ("Tartományaid a végén", f"{sum(1 for o in ms.owners if o == ms.player)} / {len(PROVS)}")]
+        stats = [("Campaign length", f"{ms.rounds} month{'s' if ms.rounds != 1 else ''}"), ("Battles won", str(ms.stats["won"])),
+                 ("Battles lost", str(ms.stats["lost"])), ("Provinces captured", str(ms.stats["captured"])),
+                 ("Your provinces at the end", f"{sum(1 for o in ms.owners if o == ms.player)} / {len(PROVS)}")]
         for i, (k, v) in enumerate(stats):
             y = r.y + int(28 * s) + i * int(30 * s)
             g.text(screen, k, (r.x + int(130 * s), y), 14, MUTED)
@@ -4412,7 +4412,7 @@ class ModernEnd(EndScene):
             self.btn.draw(g, screen, pygame.mouse.get_pos())
 
 
-# ====================================================================== főmenü
+# ====================================================================== main menu
 class ModernTitle:
     def __init__(self, game):
         self.game = game
@@ -4428,13 +4428,13 @@ class ModernTitle:
         self.has_save = SAVE_PATH.exists()
         self.main_btns = []
         if self.has_save:
-            self.main_btns.append(UIButton("Folytatás", self.continue_game, None, "primary"))
-        self.main_btns += [UIButton("Új hadjárat", lambda: self.set_mode("setup"), None, "secondary" if self.has_save else "primary"),
-                           UIButton("Beállítások", lambda: setattr(self, "modal", SettingsDialog(game)), None, "secondary"),
-                           UIButton("Súgó", game.open_help, None, "secondary"),
-                           UIButton("Kilépés", lambda: pygame.event.post(pygame.event.Event(pygame.QUIT)), None, "ghost")]
-        self.start_btn = UIButton("Hadjárat indítása", self.start, pygame.K_RETURN, "primary", keylabel="Enter")
-        self.back_btn = UIButton("Vissza", lambda: self.set_mode("main"), pygame.K_ESCAPE, "ghost", keylabel="Esc")
+            self.main_btns.append(UIButton("Continue", self.continue_game, None, "primary"))
+        self.main_btns += [UIButton("New campaign", lambda: self.set_mode("setup"), None, "secondary" if self.has_save else "primary"),
+                           UIButton("Settings", lambda: setattr(self, "modal", SettingsDialog(game)), None, "secondary"),
+                           UIButton("Help", game.open_help, None, "secondary"),
+                           UIButton("Quit", lambda: pygame.event.post(pygame.event.Event(pygame.QUIT)), None, "ghost")]
+        self.start_btn = UIButton("Start campaign", self.start, pygame.K_RETURN, "primary", keylabel="Enter")
+        self.back_btn = UIButton("Back", lambda: self.set_mode("main"), pygame.K_ESCAPE, "ghost", keylabel="Esc")
         self.fcards = [pygame.Rect(0, 0, 0, 0), pygame.Rect(0, 0, 0, 0)]
         self.dsegs = [pygame.Rect(0, 0, 0, 0) for _ in range(3)]
         game.audio.play_music()
@@ -4448,7 +4448,7 @@ class ModernTitle:
         try:
             self.game.set_scene(load_game(self.game))
         except Exception:
-            self.game.toast("A mentés nem tölthető be.", BAD)
+            self.game.toast("The save could not be loaded.", BAD)
             self.has_save = False
 
     def start(self):
@@ -4552,8 +4552,8 @@ class ModernTitle:
         logo = g.gradient_text("North & South", 84, (255, 246, 196), (226, 128, 46))
         screen.blit(logo, logo.get_rect(midtop=(sw // 2, int(sh * 0.07))))
         y = int(sh * 0.07) + logo.get_height()
-        g.text(screen, "H A T Á R H Á B O R Ú", (sw // 2, y + int(4 * s)), 22, (255, 236, 210), True, "midtop")
-        g.text(screen, "Modern kiadás · egy kitalált határvidék krónikája, 1861", (sw // 2, y + int(36 * s)), 14,
+        g.text(screen, "B O R D E R   W A R", (sw // 2, y + int(4 * s)), 22, (255, 236, 210), True, "midtop")
+        g.text(screen, "Modern edition · a chronicle of a fictional frontier, 1861", (sw // 2, y + int(36 * s)), 14,
                (230, 210, 225), False, "midtop")
         if self.mode == "main":
             bw, bh = int(300 * s), int(46 * s)
@@ -4565,7 +4565,7 @@ class ModernTitle:
                 b.draw(g, screen, mouse, focus=i == self.focus, size=17)
         else:
             self.draw_setup(screen, mouse)
-        g.text(screen, "F11: teljes képernyő · M: zene · F1: súgó", (sw - int(14 * s), sh - int(12 * s)), 12, (220, 230, 220), False, "bottomright")
+        g.text(screen, "F11: fullscreen · M: music · F1: help", (sw - int(14 * s), sh - int(12 * s)), 12, (220, 230, 220), False, "bottomright")
         if self.modal:
             self.modal.draw(g, screen, mouse)
 
@@ -4578,9 +4578,9 @@ class ModernTitle:
         if r.bottom > sh - int(30 * s):
             r.bottom = sh - int(30 * s)
         rpanel(screen, r, (12, 12, 22, 225), int(16 * s))
-        g.text(screen, "Válassz oldalt", (r.x + int(24 * s), r.y + int(18 * s)), 18, TXT, True)
-        desc = [["Az északi erdők és dombok ura.", "Főváros: Fagyvár", "Erős vasúti csomópontok."],
-                ["A déli síkságok és mocsarak népe.", "Főváros: Porvár", "Gazdag kikötők és bányák."]]
+        g.text(screen, "Choose your side", (r.x + int(24 * s), r.y + int(18 * s)), 18, TXT, True)
+        desc = [["Lord of the northern woods and hills.", "Capital: Frosthold", "Strong railway junctions."],
+                ["People of the southern plains and swamps.", "Capital: Dusthold", "Rich harbours and mines."]]
         cw = (r.w - int(60 * s)) // 2
         for i in range(2):
             c = pygame.Rect(r.x + int(24 * s) + i * (cw + int(12 * s)), r.y + int(52 * s), cw, int(170 * s))
@@ -4592,15 +4592,15 @@ class ModernTitle:
             fl = g.scaled(g.sprites.flags_big[i], 1.5 * s)
             screen.blit(fl, (c.x + int(16 * s), c.y + int(18 * s)))
             g.text(screen, FACTIONS[i]["name"], (c.x + int(16 * s) + fl.get_width() + int(12 * s), c.y + int(24 * s)), 18, FUI[i], True)
-            g.text(screen, "billentyű: A" if i == 0 else "billentyű: D", (c.x + int(16 * s) + fl.get_width() + int(12 * s), c.y + int(48 * s)), 11, MUTED)
+            g.text(screen, "key: A" if i == 0 else "key: D", (c.x + int(16 * s) + fl.get_width() + int(12 * s), c.y + int(48 * s)), 11, MUTED)
             for j, ln in enumerate(desc[i]):
                 g.text(screen, ln, (c.x + int(16 * s), c.y + int(78 * s) + j * int(22 * s)), 13, TXT if j == 0 else MUTED)
             ic = g.unit_icon(i, 0, 5.0 * s)
             screen.blit(ic, (c.right - ic.get_width() - int(16 * s), c.bottom - ic.get_height() - int(12 * s)))
         y = r.y + int(240 * s)
-        g.text(screen, "Nehézség", (r.x + int(24 * s), y), 15, TXT, True)
-        names = ("Könnyű", "Normál", "Nehéz")
-        info = ("Az ellenfél 20%-kal kevesebb aranyat kap.", "Kiegyenlített hadjárat.", "Az ellenfél 35%-kal több aranyat kap.")
+        g.text(screen, "Difficulty", (r.x + int(24 * s), y), 15, TXT, True)
+        names = ("Easy", "Normal", "Hard")
+        info = ("The enemy receives 20% less gold.", "A balanced campaign.", "The enemy receives 35% more gold.")
         segw = int(120 * s)
         sx = r.x + int(130 * s)
         for i in range(3):
@@ -4618,7 +4618,7 @@ class ModernTitle:
         self.start_btn.draw(g, screen, mouse, size=16)
 
 
-# ====================================================================== a modern verzió bekötése a motorba
+# ====================================================================== hooking the modern version into the engine
 Dialog = ModernDialog
 BattleScene = ModernBattle
 ChaseScene = ModernChase
@@ -4626,20 +4626,20 @@ EndScene = ModernEnd
 TitleScene = ModernTitle
 
 HELP = [
-    ("Hadjárat", [("Bal klikk", "sereg kijelölése"), ("Jobb klikk / húzás", "mozgás a kiemelt tartományba"),
-                  ("Tab", "következő kész sereg"), ("T", "toborzás"), ("Enter", "kör vége"),
-                  ("Görgő / + −", "zoom a kurzorhoz"), ("WASD / nyilak", "kamera mozgatása"),
-                  ("Jobb vagy középső húzás", "kamera mozgatása"), ("Home", "teljes térkép"), ("F5", "mentés")]),
-    ("Csata", [("Bal húzás", "keretes kijelölés"), ("Dupla klikk / Ctrl+klikk", "azonos típus kijelölése"),
-               ("1 / 2 / 3 · 4", "gyalogság / lovasság / tüzérség · mind"), ("Nyilak", "kijelöltek közvetlen irányítása"),
-               ("Jobb klikk", "mozgás / támadás"), ("A, majd klikk", "támadó mozgás (Shift+jobb klikk)"),
-               ("Szóköz · H", "roham · állj"), ("Ctrl+5–9 · 5–9", "csoport mentése · előhívása"),
-               ("P · F · R", "szünet · sebesség · visszavonulás"), ("Jobb húzás / minitérkép", "kamera")]),
+    ("Campaign", [("Left click", "select an army"), ("Right click / drag", "move to a highlighted province"),
+                  ("Tab", "next ready army"), ("T", "recruit"), ("Enter", "end turn"),
+                  ("Wheel / + −", "zoom to cursor"), ("WASD / arrows", "move camera"),
+                  ("Right or middle drag", "move camera"), ("Home", "full map"), ("F5", "save")]),
+    ("Battle", [("Left drag", "box select"), ("Double click / Ctrl+click", "select all of the same type"),
+               ("1 / 2 / 3 · 4", "infantry / cavalry / artillery · all"), ("Arrows", "direct control of selected units"),
+               ("Right click", "move / attack"), ("A, then click", "attack move (Shift+right click)"),
+               ("Space · H", "charge · hold"), ("Ctrl+5–9 · 5–9", "save · recall group"),
+               ("P · F · R", "pause · speed · retreat"), ("Right drag / minimap", "camera")]),
 ]
 
 
 def icon_images(data):
-    """Az .ico vagy .icns fájlban tárolt PNG képek nyers adatai."""
+    """Raw data of the PNG images stored in the .ico or .icns file."""
     out, pos = [], 8
     if data[:4] == b"icns":
         while pos + 8 <= len(data):
@@ -4657,8 +4657,8 @@ def icon_images(data):
 
 
 def app_icon():
-    """A játék ikonja a mellékelt .ico fájlból, macOS-es .app esetén a csomag .icns fájljából.
-    Ha egyik sincs meg, a kódból rajzolt zászló."""
+    """The game's icon from the bundled .ico file, or from the bundle's .icns file for a macOS .app.
+    If neither exists, a flag drawn from code."""
     files = [HERE / "North_and_South.ico"]
     if sys.platform == "darwin" and getattr(sys, "frozen", False):
         files += sorted((Path(sys.executable).resolve().parent.parent / "Resources").glob("*.icns"))
@@ -4688,7 +4688,7 @@ class ModernGame:
                     pass
         pygame.mixer.pre_init(22050, -16, 1, 512)
         pygame.init()
-        pygame.display.set_caption(TITLE + " — Modern kiadás")
+        pygame.display.set_caption(TITLE + " — Modern Edition")
         self.settings = dict(DEFAULT_SETTINGS)
         try:
             self.settings.update(json.loads(SETTINGS_PATH.read_text(encoding="utf-8")))
@@ -4701,7 +4701,7 @@ class ModernGame:
         self.win_size = (max(960, min(1600, int(dw * 0.8))), max(600, min(1000, int(dh * 0.8))))
         self.s = 1.0
         self._fonts, self._scaled, self._grad = {}, {}, {}
-        pygame.display.set_icon(app_icon())     # még az ablak előtt, hogy ne villanjon fel más ikon
+        pygame.display.set_icon(app_icon())     # before the window is created, so no other icon flashes up
         self.apply_display()
         self.clock = pygame.time.Clock()
         self.dt = 0.0
@@ -4715,7 +4715,7 @@ class ModernGame:
         self.world = None
         self.scene = ModernTitle(self)
 
-    # --- kijelző / beállítások
+    # --- display / settings
     def apply_display(self):
         if self.settings["fullscreen"]:
             self.screen = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
@@ -4746,7 +4746,7 @@ class ModernGame:
             self._scaled.clear()
         self.s = ns
 
-    # --- erőforrások
+    # --- resources
     def font(self, size, bold=False):
         px = max(9, int(size * self.s))
         key = (px, bold)
@@ -4821,7 +4821,7 @@ class ModernGame:
         if self.world is None:
             self.screen.fill((14, 16, 24))
             sw, sh = self.screen.get_size()
-            self.text(self.screen, "A térkép rajzolása…", (sw // 2, sh // 2), 22, ACCENT, True, "center")
+            self.text(self.screen, "Drawing the map…", (sw // 2, sh // 2), 22, ACCENT, True, "center")
             pygame.display.flip()
             self.world = World()
         return self.world
@@ -4834,7 +4834,7 @@ class ModernGame:
         except pygame.error:
             pass
 
-    # --- rajz
+    # --- drawing
     def draw_toasts(self):
         s = self.s
         sw = self.screen.get_width()
@@ -4884,8 +4884,8 @@ class ModernGame:
         r = pygame.Rect(0, 0, int(900 * s), int(470 * s))
         r.center = (sw // 2, sh // 2)
         rpanel(self.screen, r, (16, 20, 30, 246), int(16 * s), (255, 255, 255, 40))
-        self.text(self.screen, "Irányítás", (r.x + int(28 * s), r.y + int(22 * s)), 24, TXT, True)
-        self.text(self.screen, "F1 / Esc / klikk: bezárás", (r.right - int(28 * s), r.y + int(30 * s)), 12, MUTED, False, "topright")
+        self.text(self.screen, "Controls", (r.x + int(28 * s), r.y + int(22 * s)), 24, TXT, True)
+        self.text(self.screen, "F1 / Esc / click: close", (r.right - int(28 * s), r.y + int(30 * s)), 12, MUTED, False, "topright")
         cw = (r.w - int(84 * s)) // 2
         for i, (title, rows) in enumerate(HELP):
             x = r.x + int(28 * s) + i * (cw + int(28 * s))
@@ -4898,7 +4898,7 @@ class ModernGame:
                 self.text(self.screen, k, (x + int(10 * s), rr.centery), 13, TXT, True, "midleft")
                 self.text(self.screen, d, (rr.right - int(10 * s), rr.centery), 13, MUTED, False, "midright")
 
-    # --- főciklus
+    # --- main loop
     def run(self):
         while True:
             self.dt = min(0.05, self.clock.tick(60) / 1000.0)
@@ -4917,7 +4917,7 @@ class ModernGame:
                     continue
                 if e.type == pygame.KEYDOWN and e.key == pygame.K_m:
                     self.audio.toggle_music()
-                    self.toast("Zene: " + ("be" if self.audio.music_on else "ki"))
+                    self.toast("Music: " + ("on" if self.audio.music_on else "off"))
                     continue
                 if e.type == pygame.KEYDOWN and e.key == pygame.K_F1:
                     self.help_open = not self.help_open
@@ -4947,11 +4947,11 @@ class ModernGame:
 
 
 # ##############################################################################
-# 3. RÉSZ — HD GRAFIKA
+# PART 3 — HD GRAPHICS
 # ##############################################################################
 
-K = 3           # belső felbontás szorzója (világegység -> HD képpont)
-SS = 4          # túlmintavételezés a figurák rajzolásához
+K = 3           # internal resolution multiplier (world unit -> HD pixel)
+SS = 4          # supersampling for drawing the figures
 
 HD_SKIN = (234, 188, 146)
 SKIN_D = (196, 146, 110)
@@ -4971,10 +4971,10 @@ HORSEC = (134, 86, 46)
 HD_HORSED = (90, 55, 30)
 MANE = (42, 28, 18)
 
-_CoreBattle = ModernBattle.__mro__[1]   # az eredeti BattleScene (a modern modul már felülírta a nevet)
+_CoreBattle = ModernBattle.__mro__[1]   # the original BattleScene (the modern module has already overridden the name)
 
 
-# ====================================================================== rajzoló "toll" (lebegőpontos, skálázott koordináták)
+# ====================================================================== drawing "pen" (floating-point, scaled coordinates)
 class Pen:
     def __init__(self, surf, q, ox=0.0, oy=0.0):
         self.s, self.q, self.ox, self.oy = surf, q, ox, oy
@@ -5012,7 +5012,7 @@ class Pen:
 
 
 def build_sprite(fn, box, F, outline=True):
-    """fn(pen) tervezési egységekben rajzol; F = képpont / tervezési egység. -> (surface, (anchor_x, anchor_y))"""
+    """fn(pen) draws in design units; F = pixels / design unit. -> (surface, (anchor_x, anchor_y))"""
     x0, y0, x1, y1 = box
     fw, fh = max(1, round((x1 - x0) * F)), max(1, round((y1 - y0) * F))
     big = pygame.Surface((fw * SS, fh * SS), pygame.SRCALPHA)
@@ -5034,16 +5034,16 @@ def flipped(spr):
     return pygame.transform.flip(s, True, False), (s.get_width() - ax, ay)
 
 
-# ====================================================================== figurák tervei (jobbra néznek, talppont = (0,0))
+# ====================================================================== figure designs (facing right, foot point = (0,0))
 def draw_hat(pen, hx, hy, r, style, f):
     hat = f["hat"]
     k = r / 4.2
-    if style == 0:  # Kék: ellenzős sapka
+    if style == 0:  # Blue: peaked cap
         pen.poly(hat, [(hx - 4.6 * k, hy - 2.2 * k), (hx + 3.6 * k, hy - 2.4 * k), (hx + 2.8 * k, hy - 8.2 * k), (hx - 4.2 * k, hy - 7.0 * k)])
         pen.poly(shade(hat, 34), [(hx - 4.2 * k, hy - 7 * k), (hx + 2.8 * k, hy - 8.2 * k), (hx + 2.7 * k, hy - 7.1 * k), (hx - 4.2 * k, hy - 6.1 * k)])
         pen.line(f["trim"], (hx - 4.5 * k, hy - 3.1 * k), (hx + 3.5 * k, hy - 3.2 * k), 0.9 * k)
         pen.poly((18, 18, 24), [(hx + 1.5 * k, hy - 2.8 * k), (hx + 7.4 * k, hy - 2.2 * k), (hx + 6.8 * k, hy - 1.1 * k), (hx + 1.5 * k, hy - 1.6 * k)])
-    else:           # Szürke: széles karimájú kalap
+    else:           # Grey: wide-brimmed hat
         pen.ellipse(shade(hat, -14), hx + 0.3 * k, hy - 2.9 * k, 7.9 * k, 1.9 * k)
         pen.ellipse(hat, hx - 0.2 * k, hy - 5.4 * k, 4.4 * k, 3.4 * k)
         pen.line(shade(hat, -48), (hx - 4.2 * k, hy - 3.9 * k), (hx + 3.9 * k, hy - 3.9 * k), 1.0 * k)
@@ -5119,7 +5119,7 @@ def draw_cav(pen, f, frame, charge, style):
     pen.line(MANE, (9.5, -23.5), (15, -35), 2.0)
     pen.circle((20, 16, 14), (18.2, -32.6), 0.75)
     pen.circle((30, 20, 16), (22.6, -28.4), 0.6)
-    pen.line((60, 40, 26), (21, -28), (8, -27), 0.7)            # kantár
+    pen.line((60, 40, 26), (21, -28), (8, -27), 0.7)            # bridle
     coat, dark = f["coat"], shade(f["coat"], -38)
     pen.poly(f["trim"], [(-6.5, -24.5), (4.5, -24.5), (4, -18.5), (-6, -18.5)])
     pen.poly(shade(f["trim"], -40), [(-6, -19.8), (4, -19.8), (4, -18.5), (-6, -18.5)])
@@ -5146,7 +5146,7 @@ CAV_BOX = (-23, -57, 26, 2)
 
 
 def draw_dead_cav(pen, f, style):
-    """Oldalára dőlt ló, mellette a lovas."""
+    """Horse fallen on its side, with the rider beside it."""
     for hip, foot in (((-9, -3), (-16, -0.5)), ((-5, -3), (-11, 1)), ((6, -3), (1, 1)), ((10, -3), (6, -0.5))):
         pen.line(HD_HORSED, hip, foot, 2.4)
         pen.circle((30, 24, 20), foot, 1.3)
@@ -5228,7 +5228,7 @@ def _star(cx, cy, rad, inner=0.45):
 
 
 def make_flag_hd(fi, w, h, fringe=None):
-    """Élsimított zászló a tényleges méretben: textilhatás, szegély, rúdhüvely, nagyobb méretben arany rojt."""
+    """Anti-aliased flag at actual size: fabric effect, border, pole sleeve, gold fringe at larger sizes."""
     w, h = max(4, int(w)), max(3, int(h))
     if fringe is None:
         fringe = w >= 40
@@ -5236,7 +5236,7 @@ def make_flag_hd(fi, w, h, fringe=None):
     big = pygame.Surface((w * q, h * q), pygame.SRCALPHA)
     pen = Pen(big, q)
     fr = max(1.2, h * 0.075) if fringe else 0.0
-    fx, fy, fw, fh = 0.0, fr, w - fr, h - 2 * fr        # a kelme területe
+    fx, fy, fw, fh = 0.0, fr, w - fr, h - 2 * fr        # area of the cloth
     sleeve = max(1.0, w * 0.045)
     clip = pygame.Rect(int(fx * q), int(fy * q), int(round(fw * q)), int(round(fh * q)))
     big.set_clip(clip)
@@ -5268,7 +5268,7 @@ def make_flag_hd(fi, w, h, fringe=None):
         pen.poly((214, 170, 70), _star(cx, cy, rad * 1.22, 0.47))
         pen.poly((250, 250, 246), _star(cx, cy, rad, 0.45))
     big.set_clip(None)
-    # textil: felül világosabb, alul sötétebb, finom vízszintes szálak
+    # fabric: lighter at the top, darker at the bottom, fine horizontal threads
     tone = pygame.Surface(big.get_size(), pygame.SRCALPHA)
     H = big.get_height()
     for y in range(H):
@@ -5277,7 +5277,7 @@ def make_flag_hd(fi, w, h, fringe=None):
             v = max(0, v - 6)
         tone.fill((v, v, v, 255), (0, y, big.get_width(), 1))
     big.blit(tone, (0, 0), special_flags=pygame.BLEND_RGB_MULT)
-    # rúdhüvely
+    # pole sleeve
     sl = pygame.Surface((int(sleeve * q), clip.h), pygame.SRCALPHA)
     sl.fill((0, 0, 0, 70))
     pygame.draw.line(sl, (255, 255, 255, 60), (sl.get_width() - 2, 0), (sl.get_width() - 2, clip.h), max(1, q // 2))
@@ -5314,7 +5314,7 @@ def flag_art(fi, w, h, fringe=None):
 
 
 def draw_pole(surf, x, top, bottom, lw):
-    """Fa zászlórúd arany lándzsaheggyel; x a rúd közepe."""
+    """Wooden flagpole with a gold spearhead; x is the centre of the pole."""
     x, top, bottom, lw = int(x), int(top), int(bottom), max(2, int(lw))
     pygame.draw.line(surf, (24, 16, 10), (x, top), (x, bottom), lw + 2)
     pygame.draw.line(surf, (110, 76, 42), (x, top), (x, bottom), lw)
@@ -5386,7 +5386,7 @@ class HDSprites:
         return self.trees[(kind, v % 2, 1 if winter else 0)]
 
 
-# ====================================================================== HD térkép
+# ====================================================================== HD map
 def _exact_id(x, y, sx, sy):
     seed = 1861
     xc = 286 + (vnoise(0.5, y * 0.045, seed) - 0.5) * 40 + (vnoise(3.1, y * 0.17, seed + 3) - 0.5) * 8
@@ -5490,7 +5490,7 @@ class HDMapArt:
         land.invert()
         if progress:
             progress(0.65)
-        # textúrák
+        # textures
         shade_tex = noise_tex((w, h), (W // 2, MAP_H // 2), 205, 255, 11)
         shade_tex.blit(grain_tex((w, h), 228, 3), (0, 0), special_flags=pygame.BLEND_RGB_MULT)
         sea_s = opaque_surface((w, h))
@@ -5508,7 +5508,7 @@ class HDMapArt:
         self.sea = sea_s
         if progress:
             progress(0.75)
-        # tartományok
+        # provinces
         self.bbox, self.prov = [], []
         self.white, self.yellow, self.light = [], [], []
         div = pygame.mask.Mask((w, h))
@@ -5615,7 +5615,7 @@ class HDMapArt:
 
 
 def dilate_free(land, x, y):
-    """igaz, ha a pont 6 képponton belül szárazföldhöz ér (oda nem teszünk hullámfényt)."""
+    """True if the point is within 6 pixels of land (no wave glints are placed there)."""
     for dx, dy in ((6, 0), (-6, 0), (0, 6), (0, -6)):
         X, Y = x + dx, y + dy
         if 0 <= X < land.get_size()[0] and 0 <= Y < land.get_size()[1] and land.get_at((X, Y)):
@@ -5708,7 +5708,7 @@ def map_fort(pen, x, y):
     pen.rect((40, 30, 24), x - 0.8, y - 0.4, 1.6, 2.6)
 
 
-# ====================================================================== HD hadjárat-térkép
+# ====================================================================== HD campaign map
 class HDMap(ModernMap):
     def __init__(self, game, player, diff, intro=True):
         super().__init__(game, player, diff, intro)
@@ -5811,7 +5811,7 @@ class HDCamera(Camera):
         dst.set_clip(None)
 
 
-# ====================================================================== HD csata
+# ====================================================================== HD battle
 def build_battle_ground(terrain, winter):
     rnd = random.Random()
     w, h = W * K, H * K
@@ -5831,7 +5831,7 @@ def build_battle_ground(terrain, winter):
             c = (190, 198, 212) if rnd.random() < 0.7 else (150, 160, 150)
         pygame.draw.line(g, c, (x, y), (x - 2, y - rnd.randint(3, 6)))
         pygame.draw.line(g, c, (x + 1, y), (x + 2, y - rnd.randint(4, 7)))
-    # út
+    # road
     ry, ph = rnd.uniform(55, 150), rnd.uniform(0, 6)
     pts = [(x * K, (ry + 10 * math.sin(x * 0.02 + ph)) * K) for x in range(-6, W + 8, 3)]
     road, edge = ((172, 138, 96), (128, 98, 66)) if not winter else ((196, 190, 186), (150, 146, 144))
@@ -5886,16 +5886,16 @@ def build_battle_ground(terrain, winter):
     return g
 
 
-TRACK_STEP = {"inf": 3.0, "cav": 4.6, "art": 1.0}      # ennyi világegységenként kerül új nyom a talajra
-TRACK_FLAT = 0.6                                       # a talaj rálátási torzítása (függőleges összenyomás)
+TRACK_STEP = {"inf": 3.0, "cav": 4.6, "art": 1.0}      # a new track is left on the ground every this many world units
+TRACK_FLAT = 0.6                                       # perspective distortion of the ground (vertical squash)
 MAX_SMOKE = 600
-SMOKE_SIZE = 0.8                                       # a füstgomolyok mérete
-SMOKE_FLAT = 0.6                                       # magasság / szélesség (1 = kör)
+SMOKE_SIZE = 0.8                                       # size of the smoke puffs
+SMOKE_FLAT = 0.6                                       # height / width (1 = circle)
 _puff_cache = {}
 
 
 def smoke_puff(radius, alpha, dark):
-    """Lágy szélű füstgomoly a gyorsítótárból (a sugár és az átlátszóság lépcsőzetes, hogy kevés kép kelljen)."""
+    """Soft-edged smoke puff from the cache (radius and opacity are quantised so that few images are needed)."""
     r = max(2, int(radius / 2 + 0.5) * 2)
     a = int(clamp(alpha, 0, 255)) // 12 * 12
     if a <= 0:
@@ -5909,7 +5909,7 @@ def smoke_puff(radius, alpha, dark):
             base = pygame.Surface((96, 96), pygame.SRCALPHA)
             base.fill(col + (0,))
             for i in range(48, 0, -1):
-                k = min(1.0, (1 - i / 48) / 0.45)      # tömör közép, csak a külső 45% halványul
+                k = min(1.0, (1 - i / 48) / 0.45)      # solid centre, only the outer 45% fades
                 pygame.draw.circle(base, col + (int(255 * k * k * (3 - 2 * k)),), (48, 48), i)
             _puff_cache[dark] = base
         img = pygame.transform.smoothscale(base, (r * 2, max(2, round(r * 2 * SMOKE_FLAT))))
@@ -5919,7 +5919,7 @@ def smoke_puff(radius, alpha, dark):
 
 
 class HDBattleRender(_CoreBattle):
-    """Az eredeti csata és a modern UI közé illesztett réteg: HD talaj, figurák, effektek."""
+    """Layer inserted between the original battle and the modern UI: HD ground, figures, effects."""
 
     def make_ground(self):
         super().make_ground()
@@ -5929,19 +5929,19 @@ class HDBattleRender(_CoreBattle):
             {"plain": (62, 48, 24, 125), "forest": (48, 36, 20, 130), "hills": (78, 60, 34, 130), "swamp": (42, 34, 22, 160)}[self.terrain]
         self.track_img = {}
 
-    # --- nyomok a talajon
+    # --- tracks on the ground
     def track_stamp(self, kind, ang):
-        """Egy csizma- vagy patanyom a haladás irányába forgatva (16 irány, gyorsítótárból)."""
+        """A boot print or hoofprint rotated to the direction of travel (16 directions, cached)."""
         d = int(round(ang / (math.pi / 8))) % 16
         img = self.track_img.get((kind, d))
         if img is None:
             big = pygame.Surface((64, 64), pygame.SRCALPHA)
             big.fill(self.track_col[:3] + (0,))
             c = self.track_col
-            if kind == "boot":          # talp + sarok
+            if kind == "boot":          # sole + heel
                 pygame.draw.ellipse(big, c, (29, 25, 21, 14))
                 pygame.draw.ellipse(big, c, (14, 26, 12, 12))
-            else:                       # patkó: hátul nyitott ív
+            else:                       # horseshoe: arc open at the back
                 pygame.draw.circle(big, c, (32, 32), 15)
                 pygame.draw.circle(big, c[:3] + (c[3] // 3,), (30, 32), 8)
                 pygame.draw.rect(big, c[:3] + (c[3] // 3,), (14, 28, 16, 8))
@@ -5952,7 +5952,7 @@ class HDBattleRender(_CoreBattle):
         return img
 
     def put_track(self, kind, x, y, ang, along, side):
-        """x, y: HD képpont; along / side: eltolás a haladás irányában, illetve arra merőlegesen."""
+        """x, y: HD pixels; along / side: offset in the direction of travel and perpendicular to it."""
         ca, sa = math.cos(ang), math.sin(ang)
         img = self.track_stamp(kind, ang)
         px = x + ca * along - sa * side
@@ -5960,7 +5960,7 @@ class HDBattleRender(_CoreBattle):
         self.ground_hd.blit(img, (round(px - img.get_width() / 2), round(py - img.get_height() / 2)))
 
     def put_ruts(self, x0, y0, x1, y1, ang):
-        """Az ágyú két keréknyoma az előző és a mostani hely között."""
+        """The cannon's two wheel ruts between its previous and current position."""
         ox, oy = -math.sin(ang) * 8, math.cos(ang) * 8 * TRACK_FLAT
         r = pygame.Rect(int(min(x0, x1)) - 12, int(min(y0, y1)) - 10, int(abs(x1 - x0)) + 25, int(abs(y1 - y0)) + 21)
         tmp = pygame.Surface(r.size, pygame.SRCALPHA)
@@ -5994,10 +5994,10 @@ class HDBattleRender(_CoreBattle):
                 self.put_track("hoof", x, y, ang, -4, -3.5 * sg)
             else:
                 self.put_ruts(last[0] * K, last[1] * K, x, y, ang)
-                if u.track_n % 3 == 0:      # a kezelők a kerekek között lépkednek
+                if u.track_n % 3 == 0:      # the crew walk between the wheels
                     self.put_track("boot", x, y, ang, 0, 2.5 if u.track_n % 2 else -2.5)
 
-    # --- lőporfüst: [x, y, sugár, élet, teljes élet, vx, vy, többletnövekedés, sötét]
+    # --- gunpowder smoke: [x, y, radius, life, total life, vx, vy, extra growth, dark]
     def add_smoke(self, x, y, r, life, vx, vy, grow, dark=False):
         self.smokes.append([x, y, r, life, life, vx, vy, grow, dark])
 
@@ -6012,7 +6012,7 @@ class HDBattleRender(_CoreBattle):
         super().fire(u, tgt, d)
         if ready:
             mx, my = u.x + 7 * u.face, u.y - 7
-            for i in range(5):              # a csőből előretörő, majd lelassuló felhő
+            for i in range(5):              # cloud bursting out of the barrel, then slowing down
                 self.add_smoke(mx + i * 1.2 * u.face, my + random.uniform(-1, 1), random.uniform(1.6, 2.6),
                                random.uniform(1.8, 3.2), u.face * random.uniform(6, 30), random.uniform(-6, 1), 0.6)
 
@@ -6031,7 +6031,7 @@ class HDBattleRender(_CoreBattle):
         drag = math.exp(-2.6 * dt)
         for s in self.smokes:
             s[2] += s[7] * dt
-            s[5] = 3.0 + (s[5] - 3.0) * drag        # a lendület elfogy, marad az enyhe szél
+            s[5] = 3.0 + (s[5] - 3.0) * drag        # the momentum fades, the light wind remains
             s[6] = -3.5 + (s[6] + 3.5) * drag
         if len(self.smokes) > MAX_SMOKE:
             del self.smokes[:len(self.smokes) - MAX_SMOKE]
@@ -6045,7 +6045,7 @@ class HDBattleRender(_CoreBattle):
 
     def explode(self, x, y, side):
         super().explode(x, y, side)
-        for _ in range(8):                  # felvert föld és por
+        for _ in range(8):                  # kicked-up earth and dust
             self.add_smoke(x + random.uniform(-3, 3), y - random.uniform(0, 4), random.uniform(2.5, 4.5), random.uniform(1.4, 2.8),
                            random.uniform(-22, 22), random.uniform(-30, -6), 1.2, True)
         g = self.ground_hd
@@ -6127,7 +6127,7 @@ class HDBattle(ModernBattle, HDBattleRender):
         self.cam = HDCamera(W, H, 4.0)
 
 
-# ====================================================================== játék
+# ====================================================================== game
 class HDGame(ModernGame):
     def __init__(self):
         super().__init__()
@@ -6135,9 +6135,9 @@ class HDGame(ModernGame):
         self.hd = HDSprites()
         self.hdmap = None
         self._lowflags = {id(f): i for i, f in enumerate(self.sprites.flags_big)}
-        self.get_world()                   # a térkép a kezdőképernyő háttere is
+        self.get_world()                   # the map is also the title screen background
         if getattr(self.audio, "ready_evt", None):
-            self.audio.ready_evt.set()         # mehet a zene és a többi hang előállítása
+            self.audio.ready_evt.set()         # music and the remaining sounds can now be generated
         self.scene = HDTitle(self)
 
     def loading(self, msg, frac=None):
@@ -6151,10 +6151,10 @@ class HDGame(ModernGame):
 
     def get_world(self):
         if self.world is None:
-            self.loading("A térkép rajzolása…", 0.0)
+            self.loading("Drawing the map…", 0.0)
             self.world = World()
         if self.hdmap is None:
-            self.hdmap = HDMapArt(self.world, lambda f: self.loading("HD térkép készül… (egyszeri, néhány másodperc)", f))
+            self.hdmap = HDMapArt(self.world, lambda f: self.loading("Preparing the HD map… (one-time, a few seconds)", f))
             self.world.prov_at = self.hdmap.prov_at
         return self.world
 
@@ -6175,7 +6175,7 @@ class HDGame(ModernGame):
         return img
 
 
-# ====================================================================== HD kezdőképernyő (festett térkép, arany-sötétkék stílus)
+# ====================================================================== HD title screen (painted map, gold and dark blue style)
 SERIF = "georgia,cambria,palatinolinotype,bookantiqua,constantia,timesnewroman,dejavuserif"
 NAVY_T, NAVY_B = (32, 46, 70), (15, 23, 37)
 GOLD_EDGE, GOLD_LITE = (178, 136, 64), (238, 204, 128)
@@ -6216,7 +6216,7 @@ def serif_text(g, surf, s, pos, size=16, col=PARCH, bold=True, anchor="topleft",
 
 
 def vgrad(size, top, bottom, radius=0, alpha=255):
-    """Függőleges színátmenet lekerekített sarkokkal (gyorsítótárazva)."""
+    """Vertical gradient with rounded corners (cached)."""
     key = ("vg", size, top, bottom, radius, alpha)
     s = _title_cache.get(key)
     if s is None:
@@ -6233,7 +6233,7 @@ def vgrad(size, top, bottom, radius=0, alpha=255):
 
 
 def gold_panel(g, surf, rect, alpha=236, ornaments=True):
-    """Sötétkék panel kettős arany kerettel és sarokdíszekkel."""
+    """Dark blue panel with a double gold frame and corner ornaments."""
     r = pygame.Rect(rect)
     s = g.s
     key = ("gp", r.size, alpha, ornaments, round(s, 3))
@@ -6262,7 +6262,7 @@ def gold_panel(g, surf, rect, alpha=236, ornaments=True):
 
 
 def ornament_rule(g, surf, cx, y, half, col=GOLD_LITE):
-    """— ◆ — díszvonal középre."""
+    """— ◆ — ornamental rule, centred."""
     s = g.s
     d = max(3, int(4 * s))
     for sign in (-1, 1):
@@ -6276,7 +6276,7 @@ def ornament_rule(g, surf, cx, y, half, col=GOLD_LITE):
 
 
 def fancy_title(g, text, size):
-    """Kiskapitális, talpas, aranyszínű cím sötét körvonallal (gyorsítótárazva)."""
+    """Small-caps, serif, gold title with a dark outline (cached)."""
     key = ("ft", text, size, round(g.s, 3))
     if key in _title_cache:
         return _title_cache[key]
@@ -6324,7 +6324,7 @@ def fancy_title(g, text, size):
 
 
 def fancy_button(g, surf, b, mouse, focus=False, size=17):
-    """Klasszikus stílusú gomb: arany (elsődleges) vagy sötétkék, billentyűfül alul."""
+    """Classic-style button: gold (primary) or dark blue, with a key tab at the bottom."""
     en = b.is_enabled()
     r = b.rect
     s = g.s
@@ -6374,7 +6374,7 @@ def fancy_button(g, surf, b, mouse, focus=False, size=17):
 
 
 def wave_flag_smooth(surf, flag, x, y, t, amp=2.0, alpha=255):
-    """Lágyan hullámzó zászló: a hullám a szélességhez igazodik, árnyék és fény folyamatosan változik."""
+    """Gently waving flag: the wave adapts to the width, light and shadow change continuously."""
     w, h = flag.get_size()
     col = pygame.Surface((1, h), pygame.SRCALPHA)
     for cx in range(w):
@@ -6396,7 +6396,7 @@ def wave_flag_smooth(surf, flag, x, y, t, amp=2.0, alpha=255):
 
 
 class HDTitle(ModernTitle):
-    """Kezdőképernyő: lassan úszó, festett hatású hadjárati térkép, menetelő csapatok, arany-sötétkék kezelőfelület."""
+    """Title screen: slowly drifting, painterly campaign map, marching troops, gold and dark blue interface."""
 
     GROUPS = [
         dict(f=0, kind="inf", a=(30, 84), b=(86, 90), n=6, v=2.6, ph=0.0),
@@ -6423,7 +6423,7 @@ class HDTitle(ModernTitle):
     def update(self, dt):
         self.t += dt
 
-    # --- háttér
+    # --- background
     def prepare_bg(self, sw, sh):
         if self.bg_key == (sw, sh):
             return
@@ -6464,14 +6464,14 @@ class HDTitle(ModernTitle):
         self.prepare_bg(sw, sh)
         ox, oy = self.cam_offset(sw, sh)
         screen.blit(self.bg, (-ox, -oy))
-        m = K * self.bg_f                                  # képpont / világegység
+        m = K * self.bg_f                                  # pixels / world unit
 
         def w2s(x, y):
             return x * m - ox, y * m - oy
 
         hd = self.game.hd
         t = self.t
-        # fővárosi zászlók
+        # capital flags
         for sd in (0, 1):
             p = PROVS[self.capitals[sd]]
             fl = flag_art(self.owners0[self.capitals[sd]], 27 * self.bg_f, 18 * self.bg_f)
@@ -6479,7 +6479,7 @@ class HDTitle(ModernTitle):
             lw = max(2, int(self.bg_f * 1.3))
             draw_pole(screen, x - lw // 2 - 1, y, y + fl.get_height() * 2.1, lw)
             wave_flag_smooth(screen, fl, int(x), int(y), t + sd, 2.5 * self.bg_f)
-        # csapatok
+        # troops
         us = sh * 0.062 / hd.sold[(0, 0, 0, 1)][0].get_height()
         draws = []
         for gi, gr in enumerate(self.GROUPS):
@@ -6533,7 +6533,7 @@ class HDTitle(ModernTitle):
             screen.blit(sh_img, (sx - sh_img.get_width() / 2, sy - sh_img.get_height() / 2))
             screen.blit(img, (sx - ax, sy - ay))
             if extra is True and kind in ("inf", "cav") and alpha > 0:
-                # zászlóvivő
+                # standard-bearer
                 ph = img.get_height() * (1.25 if kind == "inf" else 1.05)
                 px = sx + (img.get_width() * 0.18) * -face
                 lw = max(2, int(us * 1.6))
@@ -6562,7 +6562,7 @@ class HDTitle(ModernTitle):
             sh_img.set_alpha(255)
         screen.blit(self.vignette, (0, 0))
 
-    # --- fejléc
+    # --- header
     def draw_header(self, screen):
         g = self.game
         s = g.s
@@ -6575,12 +6575,12 @@ class HDTitle(ModernTitle):
         gold_panel(g, screen, r, 225)
         screen.blit(logo, logo.get_rect(midtop=(r.centerx, r.y + int(10 * s))))
         y = r.y + int(10 * s) + logo.get_height() - int(4 * s)
-        rr = serif_text(g, screen, "HATÁRHÁBORÚ", (r.centerx, y), 19, GOLD_LITE, True, "midtop", spacing=7)
+        rr = serif_text(g, screen, "BORDER WAR", (r.centerx, y), 19, GOLD_LITE, True, "midtop", spacing=7)
         ornament_rule(g, screen, r.centerx - rr.w // 2 - int(60 * s), rr.centery, int(46 * s))
         ornament_rule(g, screen, r.centerx + rr.w // 2 + int(60 * s), rr.centery, int(46 * s))
-        serif_text(g, screen, "Egy kitalált határvidék krónikája · 1861", (r.centerx, rr.bottom + int(8 * s)), 14,
+        serif_text(g, screen, "A chronicle of a fictional frontier · 1861", (r.centerx, rr.bottom + int(8 * s)), 14,
                    (214, 206, 186), False, "midtop", italic=True)
-        # lobogók a fejléc két oldalán
+        # flags on both sides of the header
         fw, fh = int(96 * s), int(64 * s)
         for sd in (0, 1):
             fl = flag_art(sd, fw, fh, True)
@@ -6605,14 +6605,14 @@ class HDTitle(ModernTitle):
             top = self.header.bottom + int(28 * s)
             r.midtop = (sw // 2, max(top, min(int(sh * 0.5), sh - r.h - int(70 * s))))
             gold_panel(g, screen, r, 232)
-            serif_text(g, screen, "Főhadiszállás", (r.centerx, r.y + int(20 * s)), 18, GOLD_LITE, True, "midtop")
+            serif_text(g, screen, "Headquarters", (r.centerx, r.y + int(20 * s)), 18, GOLD_LITE, True, "midtop")
             ornament_rule(g, screen, r.centerx, r.y + int(52 * s), int(110 * s))
             for i, b in enumerate(self.main_btns):
                 b.rect = pygame.Rect(r.x + int(28 * s), r.y + int(66 * s) + i * (bh + gap), bw, bh)
                 fancy_button(g, screen, b, mouse, focus=i == self.focus, size=18)
         else:
             self.draw_setup(screen, mouse)
-        txt = "F11: teljes képernyő  ·  M: zene  ·  F1: súgó"
+        txt = "F11: fullscreen  ·  M: music  ·  F1: help"
         f = g.font(12)
         hr = pygame.Rect(0, 0, f.size(txt)[0] + int(32 * s), int(32 * s))
         hr.bottomright = (sw - int(16 * s), sh - int(14 * s))
@@ -6631,10 +6631,10 @@ class HDTitle(ModernTitle):
         if r.bottom > sh - int(60 * s):
             r.bottom = sh - int(60 * s)
         gold_panel(g, screen, r, 238)
-        serif_text(g, screen, "Válassz oldalt", (r.centerx, r.y + int(18 * s)), 20, GOLD_LITE, True, "midtop")
+        serif_text(g, screen, "Choose your side", (r.centerx, r.y + int(18 * s)), 20, GOLD_LITE, True, "midtop")
         ornament_rule(g, screen, r.centerx, r.y + int(52 * s), int(130 * s))
-        desc = [["Az északi erdők és dombok ura.", "Főváros: Fagyvár", "Erős vasúti csomópontok."],
-                ["A déli síkságok és mocsarak népe.", "Főváros: Porvár", "Gazdag kikötők és bányák."]]
+        desc = [["Lord of the northern woods and hills.", "Capital: Frosthold", "Strong railway junctions."],
+                ["People of the southern plains and swamps.", "Capital: Dusthold", "Rich harbours and mines."]]
         cw = (r.w - int(68 * s)) // 2
         for i in range(2):
             c = pygame.Rect(r.x + int(28 * s) + i * (cw + int(12 * s)), r.y + int(68 * s), cw, int(176 * s))
@@ -6651,16 +6651,16 @@ class HDTitle(ModernTitle):
             wave_flag_smooth(screen, fl, c.x + int(20 * s), c.y + int(18 * s), self.t + i, 2.0 * s if on else 0.6 * s)
             tx = c.x + int(92 * s)
             serif_text(g, screen, FACTIONS[i]["name"], (tx, c.y + int(20 * s)), 20, FUI[i] if i == 0 else (222, 222, 230), True)
-            g.text(screen, "billentyű: A" if i == 0 else "billentyű: D", (tx, c.y + int(50 * s)), 11, MUTED)
+            g.text(screen, "key: A" if i == 0 else "key: D", (tx, c.y + int(50 * s)), 11, MUTED)
             for j, ln in enumerate(desc[i]):
                 g.text(screen, ln, (c.x + int(18 * s), c.y + int(90 * s) + j * int(22 * s)), 13, PARCH if j == 0 else (170, 176, 192))
             us = int(96 * s) / hd.sold[(i, 0, 0, 1)][0].get_height()
             img, (ax, ay) = self.spr(hd.sold[(i, 0, 0, -1)], us)
             screen.blit(img, (c.right - int(16 * s) - img.get_width(), c.bottom - int(10 * s) - img.get_height()))
         y = r.y + int(270 * s)
-        serif_text(g, screen, "Nehézség", (r.x + int(30 * s), y), 17, GOLD_LITE, True)
-        names = ("Könnyű", "Normál", "Nehéz")
-        info = ("Az ellenfél 20%-kal kevesebb aranyat kap.", "Kiegyenlített hadjárat.", "Az ellenfél 35%-kal több aranyat kap.")
+        serif_text(g, screen, "Difficulty", (r.x + int(30 * s), y), 17, GOLD_LITE, True)
+        names = ("Easy", "Normal", "Hard")
+        info = ("The enemy receives 20% less gold.", "A balanced campaign.", "The enemy receives 35% more gold.")
         segw = int(124 * s)
         sx = r.x + int(150 * s)
         for i in range(3):
@@ -6683,7 +6683,7 @@ class HDTitle(ModernTitle):
 
 
 class HDEnd(ModernEnd):
-    """Győzelem / vereség: háttérben a hadjárati térkép utolsó állása, enyhén sötétítve."""
+    """Victory / defeat: the final state of the campaign map in the background, slightly darkened."""
 
     def __init__(self, game, won, mapscene):
         super().__init__(game, won, mapscene)
@@ -6724,15 +6724,15 @@ class HDEnd(ModernEnd):
         self.prepare_bg(sw, sh)
         screen.blit(self.bg, (0, 0))
         ms = self.ms
-        title = fancy_title(g, "GYŐZELEM!" if self.won else "VERESÉG", 72)
+        title = fancy_title(g, "VICTORY!" if self.won else "DEFEAT", 72)
         if not self.won:
             title = title.copy()
             title.fill((205, 210, 228, 255), special_flags=pygame.BLEND_RGBA_MULT)
         ty = int(sh * 0.12)
         screen.blit(title, title.get_rect(midtop=(sw // 2, ty)))
         y = ty + title.get_height()
-        line = (f"{PROVS[ms.capital[ms.ai]][0]} vára elesett. A háborúnak vége!" if self.won
-                else f"Elesett {PROVS[ms.capital[ms.player]][0]}. A hadjárat elveszett.")
+        line = (f"The fort of {PROVS[ms.capital[ms.ai]][0]} has fallen. The war is over!" if self.won
+                else f"{PROVS[ms.capital[ms.player]][0]} has fallen. The campaign is lost.")
         ornament_rule(g, screen, sw // 2, y + int(6 * s), int(170 * s))
         serif_text(g, screen, line, (sw // 2, y + int(22 * s)), 19, PARCH, False, "midtop", italic=True)
         r = pygame.Rect(0, 0, int(540 * s), int(250 * s))
@@ -6743,10 +6743,10 @@ class HDEnd(ModernEnd):
         lw = max(2, int(3 * s))
         draw_pole(screen, px - lw // 2 - 1, py, py + int(150 * s), lw)
         wave_flag_smooth(screen, fl, px, py, self.t, 3 * s)
-        serif_text(g, screen, "A hadjárat mérlege", (r.x + int(150 * s), r.y + int(22 * s)), 17, GOLD_LITE, True)
-        stats = [("Hadjárat hossza", f"{ms.rounds} hónap"), ("Megnyert csaták", str(ms.stats["won"])),
-                 ("Elvesztett csaták", str(ms.stats["lost"])), ("Elfoglalt tartományok", str(ms.stats["captured"])),
-                 ("Tartományaid a végén", f"{sum(1 for o in ms.owners if o == ms.player)} / {len(PROVS)}")]
+        serif_text(g, screen, "Campaign summary", (r.x + int(150 * s), r.y + int(22 * s)), 17, GOLD_LITE, True)
+        stats = [("Campaign length", f"{ms.rounds} month{'s' if ms.rounds != 1 else ''}"), ("Battles won", str(ms.stats["won"])),
+                 ("Battles lost", str(ms.stats["lost"])), ("Provinces captured", str(ms.stats["captured"])),
+                 ("Your provinces at the end", f"{sum(1 for o in ms.owners if o == ms.player)} / {len(PROVS)}")]
         for i, (k, v) in enumerate(stats):
             yy = r.y + int(62 * s) + i * int(34 * s)
             g.text(screen, k, (r.x + int(150 * s), yy), 14, (196, 200, 214))
@@ -6759,7 +6759,7 @@ class HDEnd(ModernEnd):
             fancy_button(g, screen, self.btn, pygame.mouse.get_pos(), size=17)
 
 
-# ====================================================================== korabeli hangzás (1860-as évek): zene és hangeffektek
+# ====================================================================== period sound (1860s): music and sound effects
 from operator import add as _op_add, mul as _op_mul
 
 
@@ -6768,7 +6768,7 @@ def _mtof(m):
 
 
 class _Synth:
-    """Gyors, numpy nélküli szintetizátor: hullámtábla-ismétlés + C-sebességű listaműveletek."""
+    """Fast synthesizer without numpy: wavetable repetition + C-speed list operations."""
 
     def __init__(self, rate):
         self.r = rate
@@ -6778,7 +6778,7 @@ class _Synth:
         for _ in range(int(rate * 2.5)):
             x = rnd.uniform(-1, 1)
             y += (x - y) * 0.35
-            br.append(x - y)                       # felüláteresztett „levegő” zaj
+            br.append(x - y)                       # high-passed "air" noise
         self.breath = br
 
     def cycle(self, f, harm, vol):
@@ -6815,7 +6815,7 @@ class _Synth:
             a, rel = int(0.025 * r), int(0.04 * r)
             def fn(i):
                 return min(1.0, i / a) * (0.55 + 0.45 * math.exp(-i / (0.18 * r)))
-        else:                                       # kürt-akkord („pah”)
+        else:                                       # horn chord ("pah")
             a, rel = int(0.012 * r), int(0.03 * r)
             def fn(i):
                 return min(1.0, i / a) * (0.35 + 0.65 * math.exp(-i / (0.08 * r)))
@@ -6877,9 +6877,9 @@ def _noise(n, seed):
 
 
 class HDAudio(ModernAudio):
-    """Korabeli hangzás: sípos-dobos és rezesbandás induló, elöltöltős fegyverek, ágyúk, kürtjelek."""
+    """Period sound: fife-and-drum and brass band march, muzzle-loading weapons, cannons, bugle calls."""
 
-    # --- segédek
+    # --- helpers
     def _to_sound(self, buf, peak=0.92):
         m = max(1e-6, max(map(abs, buf)))
         k = 32767 * peak / m
@@ -6890,7 +6890,7 @@ class HDAudio(ModernAudio):
         return pygame.mixer.Sound(buffer=arr.tobytes())
 
     def _echo(self, x, taps, lp=0.25):
-        """Visszhang: [(késleltetés s, erősség)], a visszaverődés tompább."""
+        """Echo: [(delay s, strength)], reflections are duller."""
         r = self.rate
         out = x + [0.0] * int(max(d for d, _ in taps) * r + 1)
         soft = _lp(x, lp)
@@ -6899,7 +6899,7 @@ class HDAudio(ModernAudio):
         return out
 
     def _brass_call(self, notes, base_vol=0.8, bright=1.0, scoop=True, harm=9):
-        """Természetes kürt / trombita: pici hangmagasság-csúszás a megszólaláskor, hangerőfüggő fényesség."""
+        """Natural horn / trumpet: tiny pitch slide at the onset, volume-dependent brightness."""
         r = self.rate
         out = []
         ph = 0.0
@@ -6959,7 +6959,7 @@ class HDAudio(ModernAudio):
             out.append((nz[i] * 0.8 + m * 0.4) * math.exp(-t * 2.8) * min(1.0, t / 0.002))
         return out
 
-    # --- hangeffektek
+    # --- sound effects
     def _build(self):
         r = self.rate
         S = self._to_sound
@@ -6972,7 +6972,7 @@ class HDAudio(ModernAudio):
             wn = _noise(n, seed)
             body = _lp(wn, 0.16 + rnd.uniform(-0.03, 0.03))
             rum = _lp(_lp(_noise(n, seed + 50), 0.05), 0.3)
-            d0 = int(rnd.uniform(0.006, 0.014) * r)          # gyutacs csattanása → lövés
+            d0 = int(rnd.uniform(0.006, 0.014) * r)          # percussion cap snap → shot
             out = [0.0] * n
             for i in range(min(n, int(0.003 * r))):
                 out[i] = wn[i] * 0.35
@@ -7004,7 +7004,7 @@ class HDAudio(ModernAudio):
                 if shell:
                     v += mid[i] * 1.6 * math.exp(-t * 9)
                 out.append(v)
-            if shell:                                           # hulló föld és kavics
+            if shell:                                           # falling earth and gravel
                 for _ in range(26):
                     p0 = int(rnd.uniform(0.12, 1.0) * r)
                     amp = rnd.uniform(0.05, 0.22) * (1.2 - p0 / r)
@@ -7051,11 +7051,11 @@ class HDAudio(ModernAudio):
             nz = _noise(n, 21)
             hp = _hp(nz, 0.5)
             out = [0.0] * n
-            for i in range(int(0.07 * r)):                       # suhintás
+            for i in range(int(0.07 * r)):                       # swish
                 t = i / r
                 out[i] += _lp_val(nz, i) * 0.25 * (t / 0.07) ** 2
             s0 = int(0.07 * r)
-            for i in range(s0, n):                               # csattanás
+            for i in range(s0, n):                               # clash
                 t = (i - s0) / r
                 out[i] += hp[i] * 1.0 * math.exp(-t * 160) + math.sin(6.283 * 140 * t + 3 * math.sin(6.283 * 9 * t)) * 0.12 * math.exp(-t * 12)
             return S(out)
@@ -7072,7 +7072,7 @@ class HDAudio(ModernAudio):
                 t = i / r
                 out.append(math.sin(6.283 * (85 - 30 * t) * t) * 1.0 * math.exp(-t * 14) + body[i] * 2.0 * math.exp(-t * 9))
             rnd = random.Random(5)
-            for _ in range(30):                                  # szilánkok
+            for _ in range(30):                                  # splinters
                 p0 = int(rnd.uniform(0.0, 0.5) * r)
                 amp = rnd.uniform(0.1, 0.35)
                 f = rnd.uniform(900, 2500)
@@ -7100,10 +7100,10 @@ class HDAudio(ModernAudio):
         self.sounds["jump"] = whip()
         self.sounds["thud"] = crash()
 
-        def slow():                                       # háttérszálon, a zene előtt
+        def slow():                                       # on a background thread, before the music
             self.sounds["boom"] = [cannon(s) for s in (5, 11)]
             self.sounds["shell"] = [cannon(s, True) for s in (7, 19)]
-            # kürtjelek (természetes kürt: csak a felhangsor hangjai)
+            # bugle calls (natural horn: only notes of the harmonic series)
             bugle = self._brass_call([(67, .11), (72, .11), (76, .11), (79, .26), (79, .1), (76, .1), (79, .1), (84, .62)], 0.8, 1.1)
             self.sounds["bugle"] = S(self._echo(bugle, [(0.16, 0.25), (0.37, 0.12)]), 0.8)
             fan = self._brass_call([(72, .2), (72, .1), (72, .1), (76, .4), (72, .2), (76, .2), (79, .6), (76, .2), (79, .2), (84, 1.1)], 0.8, 1.0)
@@ -7138,7 +7138,7 @@ class HDAudio(ModernAudio):
         if ch:
             ch.set_volume(clamp(vol * self.settings["sfx"], 0.0, 1.0))
 
-    # --- zene: eredeti induló korabeli hangszereléssel
+    # --- music: original march with period instrumentation
     MEL_A = [(79, .75), (81, .25), (83, .5), (79, .5), (86, 1), (83, .5), (79, .5),
              (81, .75), (83, .25), (84, .5), (81, .5), (83, .5), (81, .5), (79, .5), (78, .5),
              (79, .75), (81, .25), (83, .5), (86, .5), (88, .5), (86, .5), (84, .5), (83, .5),
@@ -7161,7 +7161,7 @@ class HDAudio(ModernAudio):
               "Am": (45, [57, 60, 64]), "F": (41, [57, 60, 65]), "G7": (43, [55, 59, 65])}
 
     def _build_music(self):
-        self.ready_evt.wait(20)                  # előbb készüljön el a térkép (ne versengjenek a processzorért)
+        self.ready_evt.wait(20)                  # let the map finish first (so they don't compete for the CPU)
         try:
             self._make_music()
         except Exception:
@@ -7239,29 +7239,29 @@ class HDAudio(ModernAudio):
                         _mix(buf, at(b + 1.5), ghost, 0.8)
                         _mix(buf, at(b + 1.75), ghost, 0.8)
 
-            # bevezető dobszó (4 ütem)
+            # drum intro (4 bars)
             drums(0, 3)
             roll(3 * BAR, 3 * BAR + 1.5, 0.08, 0.26)
             _mix(buf, at(3 * BAR + 1.5), snare, 0.4)
             _mix(buf, at(3 * BAR), bass, 0.5)
-            # A: síp és dob
+            # A: fife and drum
             melody("fife", self.MEL_A, 4)
             drums(4, 16)
-            # B: rezesbanda (trió)
+            # B: brass band (trio)
             melody("cornet", self.MEL_B, 20)
             band(self.CH_B, 20)
             drums(20, 16, cymbals=True)
-            # átvezetés: pergés
+            # transition: drum roll
             roll(36 * BAR, 37 * BAR + 1.5, 0.06, 0.3)
             _mix(buf, at(37 * BAR + 1.5), snare, 0.42)
             for k in range(4):
                 _mix(buf, at(36 * BAR + k), bass, 0.45)
-            # A': síp + kornett + banda
+            # A': fife + cornet + band
             melody("fife", self.MEL_A, 38)
             melody("cornet", self.MEL_A, 38, -12, 0.85)
             band(self.CH_A, 38)
             drums(38, 16, cymbals=True)
-            # terem-visszhang (körbeérő, hogy a zene hézag nélkül ismétlődjön)
+            # hall reverb (wraps around so the music loops seamlessly)
             d1, d2 = int(0.075 * r), int(0.16 * r)
             soft = _lp(buf, 0.3)
             e1 = soft[-d1:] + soft[:-d1]
@@ -7272,9 +7272,9 @@ class HDAudio(ModernAudio):
                 self.play_music()
 
 
-# ====================================================================== HD szekérüldözés
+# ====================================================================== HD wagon chase
 def _gallop_legs(ph):
-    """Vágta-lábhelyzetek (csípő, térd, pata) a fázis szerint; tervezési egységek, mint draw_cav."""
+    """Gallop leg positions (hip, knee, hoof) by phase; design units, as in draw_cav."""
     out = []
     for i, (hx, off, front) in enumerate(((-12, 0.0, False), (-8, 0.12, False), (9, 0.5, True), (13, 0.62, True))):
         a = 2 * math.pi * (ph + off)
@@ -7363,24 +7363,24 @@ def _wheel(pen, cx, cy, r, rot, spokes=12):
 
 
 def draw_wagon_hd(pen, f, fi, i, n=8):
-    """Ponyvás szekér (balra a szekér, jobbra a kétlovas fogat). Egység = alacsony képpont, talaj y=0."""
+    """Covered wagon (wagon on the left, two-horse team on the right). Unit = low-res pixel, ground y=0."""
     ph = i / n
     rot = ph * 2 * math.pi / 8
     jolt = -0.5 * abs(math.sin(2 * math.pi * ph * 2))
-    # lovak (a távolabbi sötétebb, kicsit hátrébb/feljebb)
+    # horses (the farther one is darker, slightly further back/up)
     for k, (hx, hy, col) in enumerate(((44.0, -3.0, shade(HORSEC, -34)), (37.0, 0.0, HORSEC))):
         hp = Pen(pen.s, pen.q * 0.66, pen.ox + hx * pen.q, pen.oy + hy * pen.q)
         draw_horse_gallop(hp, (ph + 0.18 * k) % 1.0, col, shade(col, -30))
-        # hám
+        # harness
         hp.line((48, 32, 20), (-12, -21), (8, -24), 1.6)
         hp.line((48, 32, 20), (-4, -24), (-2, -12), 1.2)
-    pen.line((50, 34, 20), (16, -9), (30, -12), 1.2)           # rúd
-    pen.line((70, 46, 26), (19, -30), (50, -17), 0.45)          # gyeplő
+    pen.line((50, 34, 20), (16, -9), (30, -12), 1.2)           # wagon pole
+    pen.line((70, 46, 26), (19, -30), (50, -17), 0.45)          # reins
     pen.line((70, 46, 26), (19, -29.5), (46, -16), 0.45)
     p = Pen(pen.s, pen.q, pen.ox, pen.oy + jolt * pen.q)
-    # futómű
+    # running gear
     p.line((60, 40, 22), (-22, -9), (8, -8), 1.6)
-    # szekérláda (csónakforma)
+    # wagon box (boat-shaped)
     box = lerpc(f["coat"], (112, 92, 68), 0.45)
     p.poly(shade(box, -40), [(-33, -25.5), (-29, -12.5), (14, -12.5), (19, -25.5)])
     p.poly(box, [(-32, -25), (-28.4, -13.2), (13.4, -13.2), (18, -25)])
@@ -7389,7 +7389,7 @@ def draw_wagon_hd(pen, f, fi, i, n=8):
     p.line(f["trim"], (-31.5, -24.2), (17.5, -24.2), 0.9)
     for xx in (-20, -6, 8):
         p.line((70, 52, 34), (xx, -24.5), (xx + 0.4, -13.4), 0.6)
-    # ponyva
+    # canvas cover
     canvas, cdark = (238, 232, 212), (196, 186, 160)
     top = [(-37, -40), (-31, -44.5), (-20, -46.5), (-6, -47), (8, -46), (17, -43), (22, -38.5)]
     p.poly(cdark, [(-34, -25), (-38, -40)] + top + [(21, -25)])
@@ -7398,16 +7398,16 @@ def draw_wagon_hd(pen, f, fi, i, n=8):
     for bx in (-24, -11, 2, 13):
         p.line(cdark, (bx, -26), (bx + 0.8, -46 + abs(bx + 4) * 0.04), 0.7)
     p.poly((206, 196, 170), [(-34, -27.5), (21, -27.5), (21, -25.5), (-34, -25.5)])
-    p.ellipse((58, 44, 32), 18.5, -35, 2.6, 6.5)                 # elülső nyílás
+    p.ellipse((58, 44, 32), 18.5, -35, 2.6, 6.5)                 # front opening
     p.ellipse((96, 76, 52), 18.6, -35, 1.6, 5.0)
-    # hajtó
+    # driver
     p.poly(shade(f["coat"], -30), [(14, -34), (19.5, -34), (20.5, -26), (13, -26)])
     p.poly(f["coat"], [(14.5, -34), (19.5, -34), (20, -27), (14, -27)])
     p.line(f["coat"], (18, -32), (21, -29.5), 1.8)
     p.circle(HD_SKIN, (21.2, -29.4), 0.9)
     p.rect(SKIN_D, 16, -36.2, 2, 2.2)
     draw_head(p, 17, -38.5, 3.0, fi, f)
-    # kerekek
+    # wheels
     _wheel(p, -20, -9.5, 9.5, rot, 8)
     _wheel(p, 8, -7.5, 7.5, rot, 8)
 
@@ -7478,13 +7478,13 @@ def _fbm(x, seed, f, octaves=4):
 
 
 class ChaseArt:
-    """A szekérüldözés festett hátterének rétegei (egyszer készül, utána újrahasznosítva)."""
+    """Layers of the painted wagon chase background (built once, then reused)."""
 
     def __init__(self, hd):
         Kc = K
         self.L = L = 2 * W * Kc
         Hh = H * Kc
-        # ég
+        # sky
         sky = opaque_surface((8, 130 * Kc))
         stops = [(0.0, (64, 98, 166)), (0.45, (128, 160, 204)), (0.8, (224, 210, 186)), (1.0, (250, 218, 162))]
         for y in range(sky.get_height()):
@@ -7501,7 +7501,7 @@ class ChaseArt:
         pygame.draw.circle(glow, (255, 246, 214), (130, 130), 22)
         self.glow = glow
         rnd = random.Random(14)
-        q = 4                                       # kis felbontáson rajzolva, felnagyítva = lágy szélek
+        q = 4                                       # drawn at low resolution, then enlarged = soft edges
         small = pygame.Surface((L // q, 70 * Kc // q), pygame.SRCALPHA)
         for _ in range(8):
             cx, cy = rnd.uniform(0, L), rnd.uniform(50, 170)
@@ -7562,7 +7562,7 @@ class ChaseArt:
         self.far = (far.subsurface((0, fy0, L, 140 * Kc - fy0)).copy(), fy0)
         my0 = max(0, min(tops) - 70)
         self.mid = (mid.subsurface((0, my0, L, 150 * Kc - my0)).copy(), my0)
-        # rét kerítéssel és bokrokkal (0.7-es parallaxis)
+        # meadow with fence and bushes (0.7 parallax)
         meadow = pygame.Surface((L, 30 * Kc), pygame.SRCALPHA)
         for xp in range(0, L, 70 * Kc):
             for xx in (xp, xp - L):
@@ -7579,7 +7579,7 @@ class ChaseArt:
                     pygame.draw.circle(meadow, (52, 96, 44), (xx + rnd.uniform(-12, 12), by + rnd.uniform(-5, 3)), rnd.uniform(5, 9))
                     pygame.draw.circle(meadow, (84, 132, 60), (xx + rnd.uniform(-10, 8), by + rnd.uniform(-8, 0)), rnd.uniform(3, 6))
         self.meadow = meadow
-        # út
+        # road
         TW = 640
         road = pygame.Surface((TW, 18 * Kc), pygame.SRCALPHA)
         road.blit(pygame.transform.smoothscale(vgrad((4, 18 * Kc), (172, 132, 86), (138, 100, 62)), (TW, 18 * Kc)), (0, 0))
@@ -7602,7 +7602,7 @@ class ChaseArt:
             for (yb, sgn) in ((0, 1), (18 * Kc, -1)):
                 pygame.draw.line(road, (76, 126, 54), (x, yb), (x + rnd.uniform(-2, 2), yb + sgn * h), 2)
         self.road, self.TW = road, TW
-        # előtér
+        # foreground
         fg = pygame.Surface((TW, Hh - 172 * Kc + 4), pygame.SRCALPHA)
         fg.blit(pygame.transform.smoothscale(vgrad((4, fg.get_height()), (92, 146, 62), (54, 98, 40)), fg.get_size()), (0, 0))
         for _ in range(420):
@@ -7621,7 +7621,7 @@ class ChaseArt:
 
 
 def build_pixel_sprite(fn, box, F, scale=K):
-    """Pixelgrafikás sprite: élsimítás nélküli rajz kis felbontáson, sötét pixeles körvonal, éles nagyítás."""
+    """Pixel-art sprite: low-resolution drawing without anti-aliasing, dark pixel outline, sharp enlargement."""
     x0, y0, x1, y1 = box
     fw, fh = max(1, round((x1 - x0) * F)), max(1, round((y1 - y0) * F))
     small = pygame.Surface((fw + 2, fh + 2), pygame.SRCALPHA)
@@ -7689,7 +7689,7 @@ class HDChase(ModernChase):
         tiled(art.meadow, 0.7, y0 - 2 * K)
         tiled(art.road, 1.0, (self.GROUND - 4) * K)
         tiled(art.fg, 1.0, 172 * K - 4)
-        # akadályok
+        # obstacles
         for o in self.obs:
             ox = o[0] - cam + self.RX
             if -40 < ox < hw / K + 40:
@@ -7700,7 +7700,7 @@ class HDChase(ModernChase):
                 if o[2]:
                     img = pygame.transform.rotate(img, -8)
                 hi.blit(img, (int(ox * K) - 1 + sx, y - 1 + (2 if o[1] == "log" else 0)))
-        # szekér
+        # wagon
         gap = self.wx - self.px
         wxs = self.RX + gap
         if wxs < hw / K + 60:
@@ -7709,14 +7709,14 @@ class HDChase(ModernChase):
             gy = (self.GROUND + 3) * K + int(math.sin(self.t * 14) * 1.5)
             pygame.draw.ellipse(hi, (50, 36, 24), (int(wxs * K) - 40 * K + sx, gy - 10, 98 * K, 16))
             hi.blit(img, (int(wxs * K - ax) + sx, int(gy - ay)))
-        # por
+        # dust
         for d in self.dust:
             a = int(110 * clamp(d[4] / 0.5, 0, 1))
             r = int((2 + (0.5 - d[4]) * 10) * K)
             dust = pygame.Surface((r * 2, r * 2), pygame.SRCALPHA)
             pygame.draw.circle(dust, (206, 178, 136, a), (r, r), r)
             hi.blit(dust, (d[0] * K - r, d[1] * K - r))
-        # lovas
+        # rider
         fr = int(self.rf) % 8 if self.py <= 0 else 3
         img, (ax, ay) = self.rider_hd[fr]
         shw = int(36 * K * (1 - min(0.6, self.py / 60)))
@@ -7750,20 +7750,20 @@ class HDChase(ModernChase):
             screen.fill((54, 98, 40), (0, sh // 2, sw, sh - sh // 2))
         screen.blit(img, ((sw - img.get_width()) // 2, (sh - img.get_height()) // 2))
         mouse = pygame.mouse.get_pos()
-        # kijelző
+        # HUD
         r = pygame.Rect(0, 0, int(780 * s), int(70 * s))
         r.midtop = (sw // 2, int(16 * s))
         gold_panel(g, screen, r, 230)
-        serif_text(g, screen, "Szekérüldözés", (r.x + int(24 * s), r.centery), 20, GOLD_LITE, True, "midleft")
+        serif_text(g, screen, "Wagon Chase", (r.x + int(24 * s), r.centery), 20, GOLD_LITE, True, "midleft")
         x = r.x + int(200 * s)
-        g.text(screen, "Ló ereje", (x, r.y + int(14 * s)), 11, (200, 204, 216))
+        g.text(screen, "Stamina", (x, r.y + int(14 * s)), 11, (200, 204, 216))
         br = pygame.Rect(x, r.y + int(34 * s), int(150 * s), int(12 * s))
         pygame.draw.rect(screen, (10, 14, 22), br.inflate(4, 4), border_radius=br.h)
         bar(screen, br, self.stam, (236, 196, 96) if self.stam > 0.3 else (210, 80, 60), (255, 255, 255, 18))
         pygame.draw.rect(screen, GOLD_EDGE, br.inflate(4, 4), 1, border_radius=br.h)
         x += int(178 * s)
         gap = self.wx - self.px
-        g.text(screen, "Távolság", (x, r.y + int(14 * s)), 11, (200, 204, 216))
+        g.text(screen, "Distance", (x, r.y + int(14 * s)), 11, (200, 204, 216))
         tr = pygame.Rect(x, r.y + int(46 * s), int(210 * s), int(4 * s))
         pygame.draw.rect(screen, (90, 74, 50), tr, border_radius=2)
         k2 = clamp((gap - 24) / 300, 0, 1)
@@ -7778,16 +7778,16 @@ class HDChase(ModernChase):
         screen.blit(wi, (int(tr.x + tr.w * k2) - wi.get_width() // 2, tr.centery - wi.get_height() + int(6 * s)))
         g.text(screen, f"{int(max(0, gap - 24))} m", (tr.right + int(22 * s), tr.centery), 15, PARCH, True, "midleft")
         left = max(0, 35 - self.t) if self.state == "run" else 35
-        serif_text(g, screen, f"{int(left)} mp", (r.right - int(24 * s), r.centery), 22, PARCH if left > 8 else (240, 110, 90), True, "midright")
+        serif_text(g, screen, f"{int(left)} s", (r.right - int(24 * s), r.centery), 22, PARCH if left > 8 else (240, 110, 90), True, "midright")
         if self.state == "intro":
             c = pygame.Rect(0, 0, int(560 * s), int(210 * s))
             c.center = (sw // 2, int(sh * 0.45))
             gold_panel(g, screen, c, 236)
-            tt = fancy_title(g, "UTÁNA!", 46)
+            tt = fancy_title(g, "GIVE CHASE!", 46)
             screen.blit(tt, tt.get_rect(midtop=(c.centerx, c.y + int(12 * s))))
             ornament_rule(g, screen, c.centerx, c.y + int(12 * s) + tt.get_height() + int(4 * s), int(150 * s))
-            for i, (keys, desc) in enumerate(((("Jobbra", "D", "Jobb egér"), "vágta — fogyasztja a ló erejét"),
-                                              (("Szóköz", "Fel", "Bal egér"), "ugrás az akadályok fölött"))):
+            for i, (keys, desc) in enumerate(((("Right", "D", "Right mouse"), "gallop — uses the horse's stamina"),
+                                              (("Space", "Up", "Left mouse"), "jump over obstacles"))):
                 y = c.y + int(118 * s) + i * int(38 * s)
                 xx = c.x + int(44 * s)
                 for kk in keys:
@@ -7797,14 +7797,14 @@ class HDChase(ModernChase):
             c = pygame.Rect(0, 0, int(500 * s), int(210 * s))
             c.center = (sw // 2, int(sh * 0.45))
             gold_panel(g, screen, c, 236)
-            tt = fancy_title(g, "ELKAPTAD!" if self.gold else "ELMENEKÜLT…", 40)
+            tt = fancy_title(g, "CAUGHT IT!" if self.gold else "IT GOT AWAY…", 40)
             if not self.gold:
                 tt = tt.copy()
                 tt.fill((205, 210, 228, 255), special_flags=pygame.BLEND_RGBA_MULT)
             screen.blit(tt, tt.get_rect(midtop=(c.centerx, c.y + int(14 * s))))
             y = c.y + int(14 * s) + tt.get_height() + int(4 * s)
             ornament_rule(g, screen, c.centerx, y, int(140 * s))
-            serif_text(g, screen, f"Zsákmány: {self.gold} arany" if self.gold else "A szekér elérte a hegyeket.",
+            serif_text(g, screen, f"Loot: {self.gold} gold" if self.gold else "The wagon reached the hills.",
                        (c.centerx, y + int(14 * s)), 16, PARCH, False, "midtop", italic=True)
             if self.t > 1.5:
                 self.cont.rect = pygame.Rect(0, 0, serif(g, 16).size(self.cont.label)[0] + int(60 * s), int(42 * s))
@@ -7812,7 +7812,7 @@ class HDChase(ModernChase):
                 fancy_button(g, screen, self.cont, mouse, size=16)
 
 
-# a HD osztályok bekötése (a modern modul és a motor ezeket a neveket használja)
+# hooking in the HD classes (the modern module and the engine use these names)
 BattleScene = HDBattle
 ModernMap = HDMap
 TitleScene = HDTitle

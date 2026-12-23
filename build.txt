@@ -1,10 +1,14 @@
-Windows (eredmény: dist/North_and_South.exe):
+Windows (output: dist/North_and_South.exe):
 
 py -m pip install -r requirements.txt pyinstaller
 py -m PyInstaller --onefile --windowed --clean --icon=North_and_South.ico North_and_South.py
 
 
-macOS (eredmény: dist/North_and_South.app):
+macOS (output: dist/North_and_South.app):
 
 python3 -m pip install -r requirements.txt pyinstaller pillow
 python3 -m PyInstaller --windowed --clean --icon=North_and_South.ico North_and_South.py
+
+
+macOS .dmg (run after building the .app; output: dist/North_and_South.dmg):
+rm -rf build/dmg && mkdir -p build/dmg && ditto dist/North_and_South.app build/dmg/North_and_South.app && ln -s /Applications build/dmg/Applications && hdiutil create -volname "North & South" -srcfolder build/dmg -format UDZO -ov dist/North_and_South.dmg
